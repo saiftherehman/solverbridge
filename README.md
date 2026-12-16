@@ -149,7 +149,9 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **PDFs:** rebuild them from the HTML after editing a guide, for example
   `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
 
-## Licences
+## Licence
+
+SolverBridge is released under the MIT licence (see `LICENSE`).
 
 Every tool installed here is free and open source (CalculiX GPL-2.0,
 MYSTRAN, OpenCourant AGPL-3.0, OpenFOAM GPL-3.0, FreeCAD LGPL, Gmsh GPL,
