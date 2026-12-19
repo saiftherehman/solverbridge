@@ -161,6 +161,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.stopped = False
         self.states = {}
         self.report_path = None
+        self.after_install = None       # callback of an installation another page asked for
 
         header = Gtk.HeaderBar(show_close_button=True, title="SolverBridge",
                                subtitle="Free FE and CFD tools, chosen by learning track")
@@ -179,7 +180,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         # three sections, switched in the title bar
         install_dir = lambda: self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR   # noqa: E731
         self.sections = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-        self.run_page = RunPage(install_dir, self.show_install_tool, self.show_convert)
+        self.run_page = RunPage(install_dir, self.show_install_tool, self.show_convert, self.install_only)
         self.convert_page = ConvertPage(install_dir, self.show_run)
         self.sections.add_titled(self.stack, "install", "Install tools")
         self.sections.add_titled(self.convert_page, "convert", "Convert a model")
@@ -198,6 +199,18 @@ class InstallerWindow(Gtk.ApplicationWindow):
             if tool_id in self.tool_checks:
                 self.tool_checks[tool_id].set_active(True)
         self.sections.set_visible_child_name("install")
+
+    def install_only(self, tool_ids, when_done):
+        """Install just these tools (the Run page needs them), then call when_done and go back there.
+        False when another installation is running."""
+        if self.proc is not None:
+            return False
+        for tool_id, check in self.tool_checks.items():
+            check.set_active(tool_id in tool_ids)
+        self.after_install = when_done
+        self.sections.set_visible_child_name("install")
+        self.on_start(None)
+        return True
 
     def show_convert(self, path):
         self.convert_page.set_model(path)
@@ -551,6 +564,11 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 elif state.inst == "waiting":
                     state.inst = "missing"
             failed = [s.name for s in self.states.values() if s.inst != "ok"]
+            if self.after_install:
+                done, self.after_install = self.after_install, None
+                self.update_installed()
+                self.sections.set_visible_child_name("run")
+                GLib.idle_add(lambda: (done(), False)[1])
             if returncode == 0 and not failed:
                 self.finish("Finished", "Everything is installed. Open a new terminal to use the commands.")
             elif failed:

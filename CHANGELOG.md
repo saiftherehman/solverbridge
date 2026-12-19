@@ -2,6 +2,23 @@
 
 ## 0.4.0 (2026-12-19)
 
+Added
+- Run page: **Compare variants ...** sets up a comparison of 2 to 4 variants
+  in one window. A variant can be existing results (a model with its results
+  next to it, or a `<name>_results` folder; nothing is run again, also for
+  results made outside SolverBridge), a model to run first, or a run from this
+  session. Models to run go through the queue; the comparison documents are
+  made when the last one has finished.
+- Comparison documents go to the folder chosen in that window; without one,
+  to the folder that holds all variants (also in subfolders), otherwise to the
+  latest variant's folder. `make_documents.py --out` does the same.
+
+Fixed
+- "Yes, choose documents" jumped to the Install page when the Result
+  documents tool was missing, before the document types could be chosen. Now
+  the types are chosen first; a missing tool is installed on request and the
+  documents are made automatically afterwards, back on the Run page.
+
 Changed
 - Install tools: tools installed outside SolverBridge (an older setup, the
   distribution's packages) are marked "elsewhere", and found programs that

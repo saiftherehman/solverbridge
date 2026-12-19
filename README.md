@@ -163,17 +163,30 @@ hyperthreading, a small crash model took 23 s on 4 threads, 29 s on 2 and
 
 ## Result documents and comparisons
 
-When a run ends, the page asks whether to make documents. Pick any of a slide
-deck (`.pptx`), a PDF report, a Word report (`.docx`) and CSV files. An own
+When a run ends, the page asks whether to make documents (also under **Make
+documents**). Pick any of a slide deck (`.pptx`), a PDF report, a Word report (`.docx`) and CSV files. An own
 slide template (`.pptx` or `.potx`) and name, email, company and project
 are optional; without them the documents are made without those fields.
+When the Result documents tool is missing, SolverBridge offers to install it
+and then makes the documents on its own.
 
-**Compare this run with other runs** puts 2 to 4 runs (from this session, or
-earlier ones through their `run.json`) in one set of documents. Each variant
-gets a short name; the first is the reference. The documents show a key
-results table with the change of each variant in percent, plots with all
-variants overlaid, and pictures side by side on one colour scale. They go to
-`comparison_<date-time>/` next to the first model.
+**Compare variants ...** on the Run page sets up a comparison of 2 to 4
+variants in one go. Each variant is one of:
+
+- **existing results:** a model file (or OpenFOAM case) with its results next
+  to it, or its `<name>_results` folder. Nothing is run again, also for
+  results from runs made outside SolverBridge.
+- **a model to run:** it goes into the queue; the comparison is made when the
+  last of these runs has finished.
+- **a run from this session.**
+
+Each variant gets a short name; the first is the reference. Pick the
+documents to make (deck, PDF, Word, CSV) in the same window. The documents
+show a key results table with the change of each variant in percent, plots
+with all variants overlaid, and pictures side by side on one colour scale.
+They go to `comparison_<date-time>/` in the folder you choose; without one, in
+the folder that holds all variants (also when they are in its subfolders),
+otherwise in the latest variant's folder.
 
 The same in the terminal:
 
@@ -230,7 +243,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
 | `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
-| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView) |
+| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is) |
 | `scripts/reports/` | Documents, run in the reports environment: `make_documents.py` (command), `extract.py` (results per solver), `collect.py` (one run or a comparison), `deck.py`, `pdf.py`, `word.py`, `plots.py`, `pictures.py` with `pv_render.py` (ParaView pictures), `environment.txt` (pinned libraries) |
 | `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |

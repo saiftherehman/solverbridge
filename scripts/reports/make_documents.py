@@ -8,8 +8,9 @@
 
 run.json is written by the Run page when a run ends. One run.json: documents
 of that run in <results folder>/documents/. Two to four: one set of
-comparison documents in comparison_<date-time>/ next to the first model, with
-the first run as the reference. Needs the "Result documents" tool (its Python
+comparison documents in comparison_<date-time>/, in the --out folder, else the
+folder holding all variants, else the latest variant's folder; the first run
+is the reference. Needs the "Result documents" tool (its Python
 environment has python-pptx, python-docx, reportlab and matplotlib).
 """
 
@@ -32,6 +33,8 @@ def main():
     parser.add_argument("run_json", nargs="+")
     parser.add_argument("--label", action="append", default=[], help="name of each variant, in order")
     parser.add_argument("--formats", default=",".join(FORMATS))
+    parser.add_argument("--out", help="folder for comparison documents (default: the variants' main folder, "
+                                      "else the latest variant's folder)")
     parser.add_argument("--template", help=".pptx or .potx file for the slide deck")
     for field in ("name", "email", "company", "project"):
         parser.add_argument("--" + field, default="")
@@ -66,7 +69,7 @@ def main():
         base = re.sub(r"[^\w.-]+", "_", run["name"]) + "_results"
     else:
         labels = args.label or ["%s (%s)" % (chr(65 + i), r["name"]) for i, r in enumerate(runs)]
-        out_dir = comparison_folder(runs)
+        out_dir = comparison_folder(runs, args.out)
         os.makedirs(out_dir, exist_ok=True)
         print("Comparing %s ..." % ", ".join(labels), flush=True)
         content = compare(runs, labels, out_dir, author, args.install_dir)

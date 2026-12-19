@@ -73,10 +73,13 @@ def model_folder(run):
 
 
 def summary_rows(run):
+    imported = run.get("imported")
     rows = [["Model", os.path.basename(run["model"].rstrip(os.sep))], ["Format", run["format"]],
             ["Solver", run["solver"]], ["Result", STATUS.get(run["status"], run["status"])],
-            ["Started", run["started"].replace("T", " ")], ["Wall time", "%.1f s" % run["elapsed_s"]],
-            ["Threads", str(run["threads"])]]
+            ["Results from" if imported else "Started", run["started"].replace("T", " ")],
+            ["Wall time", "%.1f s" % run["elapsed_s"] if run.get("elapsed_s") is not None
+             else "not recorded (existing results)"],
+            ["Threads", str(run["threads"]) if run.get("threads") else "-"]]
     return rows + [[k, v] for k, v in run["fields"] if k != "Threads"]
 
 
@@ -113,9 +116,10 @@ def collect(run, out_dir, author, install_dir):
         content.add("Warnings during the run", bullets=run["warnings"])
     for name, header, rows in data.csv:
         write_csv(content, csv_dir, name, header, rows)
-    content.add("Files", bullets=["Solver results: next to the model in %s" % model_folder(run),
-                                  "Full solver output: %s" % run["solver_log"],
-                                  "Data behind the plots and tables: %s" % csv_dir])
+    files = ["Solver results: next to the model in %s" % model_folder(run)]
+    if run.get("solver_log"):
+        files.append("Full solver output: %s" % run["solver_log"])
+    content.add("Files", bullets=files + ["Data behind the plots and tables: %s" % csv_dir])
     return content
 
 
@@ -226,7 +230,15 @@ def slug(text):
     return re.sub(r"\W+", "_", text).strip("_").lower()
 
 
-def comparison_folder(runs):
-    """documents go next to the first variant's model: comparison_<date-time>/"""
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    return os.path.join(model_folder(runs[0]), "comparison_" + stamp)
+def comparison_folder(runs, out=None):
+    """Where the comparison documents go, as comparison_<date-time>/ inside:
+    the folder the user chose; else the main folder when all variants lie in it or in its
+    subfolders; else the folder of the latest variant (the last in the list)."""
+    stamp = "comparison_" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    if out:
+        return os.path.join(os.path.abspath(out), stamp)
+    folders = [os.path.abspath(model_folder(r)) for r in runs]
+    common = os.path.commonpath(folders)
+    if common not in ("/", os.path.expanduser("~")) and os.path.splitdrive(common)[1] not in ("\\", "/"):
+        return os.path.join(common, stamp)
+    return os.path.join(folders[-1], stamp)
