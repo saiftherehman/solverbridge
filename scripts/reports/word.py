@@ -4,10 +4,10 @@ import datetime
 import shutil
 
 from docx import Document
-from docx.enum.text import WD_BREAK
-from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.shared import Cm, Inches, Pt, RGBColor
 
-from collect import author_lines
+from collect import CREDIT_ICON, CREDIT_TEXT, author_lines
 
 GREY = RGBColor(0x66, 0x66, 0x66)
 IMAGE_WIDTH = Inches(6.3)
@@ -18,12 +18,23 @@ def write(content, path):
     style = doc.styles["Normal"]
     style.font.size = Pt(10.5)
 
+    if content.logo:
+        # in the page header: the logo is on every page, at the right
+        header = doc.sections[0].header.paragraphs[0]
+        header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        header.add_run().add_picture(content.logo, height=Cm(1.2))
     doc.add_heading(content.title, level=0)
     intro = doc.add_paragraph()
     intro.add_run(content.subtitle).bold = True
     for line in author_lines(content.author) + [datetime.date.today().strftime("%d %B %Y").lstrip("0")]:
         intro.add_run().add_break(WD_BREAK.LINE)
         intro.add_run(line)
+    if content.credit:
+        credit = doc.add_paragraph()
+        credit.add_run().add_picture(CREDIT_ICON, height=Cm(0.45))
+        run = credit.add_run("  " + CREDIT_TEXT)
+        run.font.size = Pt(8)
+        run.font.color.rgb = GREY
 
     for section in content.sections:
         doc.add_heading(section.heading, level=1)

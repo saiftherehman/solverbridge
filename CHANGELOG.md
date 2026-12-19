@@ -2,6 +2,13 @@
 
 ## 0.4.0 (2026-12-19)
 
+Added
+- Documents: an optional logo (PNG, JPG, or SVG converted to PNG) on the title
+  page and small in the footer of every slide and page; `--logo` in the
+  terminal.
+- Documents: an optional credit, off by default: a small "Made with
+  SolverBridge" line with its icon on the title page; `--credit`.
+
 Fixed
 - After installing the Result documents tool, the documents that waited for it
   were only made when the install was started from the documents question,
