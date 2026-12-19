@@ -2,6 +2,12 @@
 
 ## 0.4.0 (2026-12-19)
 
+Changed
+- README: new screenshots of all three pages, shown in light or dark to match
+  the reader's GitHub theme; the quick start covers converting and running,
+  the terminal commands include --convert and --documents, and updating is
+  explained.
+
 Fixed
 - Status colours (installed, running, failed) were made for a light window
   and hard to read in dark mode. They now follow the theme: darker shades on

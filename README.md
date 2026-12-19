@@ -14,7 +14,10 @@ Nastran models can run in a free solver. Then it runs them, shows the
 solver's progress, and makes a slide deck, PDF and Word report of the
 results, for one run or as a comparison of up to four variants.
 
-![The installer window](assets/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/run-dark.png">
+  <img src="assets/screenshots/run-light.png" alt="Run a simulation: a crash model running, with progress, energy error plot and a queue">
+</picture>
 
 ## Learning tracks
 
@@ -45,22 +48,44 @@ The first run installs the app: **SolverBridge** appears in your
 applications menu, and the command `solverbridge` opens it. The cloned
 folder can be deleted afterwards.
 
-In the window, pick a track, check the tools, press **Download and install**
-and follow the progress. When it is finished, open a new terminal and type
-`sb_help` to see the installed commands.
+The window has three pages, switched at the top:
 
-Come back to the app at any time to install another track, remove single
-tools (the **Remove** button next to an installed tool) or uninstall
-everything (**Uninstall**, bottom left).
+1. **Install tools:** pick a learning track (or single tools), press
+   **Download and install** and follow the progress per tool. When it is
+   finished, open a new terminal and type `sb_help` to see the installed
+   commands. **Remove** next to a tool removes it again; **Uninstall**
+   (bottom left) removes everything.
+2. **Convert a model:** choose an LS-DYNA, Abaqus, Nastran, PAM-CRASH,
+   Fluent or STAR-CD file; the model for the free solver is written next to
+   it with a report of what was converted and what needs checking.
+3. **Run a simulation:** choose a model (or an OpenFOAM case folder), press
+   **Run**, watch the progress, open the results in ParaView and make
+   documents of them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/install-dark.png">
+  <img src="assets/screenshots/install-light.png" alt="Install tools: learning tracks and the tools of the crash track">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/convert-dark.png">
+  <img src="assets/screenshots/convert-light.png" alt="Convert a model: an LS-DYNA crash model converted for OpenCourant, with its report">
+</picture>
 
 The same in the terminal:
 
 ```bash
-solverbridge crash               # download and install one track (design, nvh, crash, cfd, all)
-solverbridge --list              # show all tracks and tools
-solverbridge --remove openfoam   # remove single tools again
-solverbridge --uninstall         # remove the app, and the tools if you want
+solverbridge crash                    # download and install one track (design, nvh, crash, cfd, all)
+solverbridge --list                   # show all tracks and tools
+solverbridge --convert model.k --check            # convert a model for a free solver
+solverbridge --documents model_results/run.json   # documents of a finished run
+solverbridge --remove openfoam        # remove single tools again
+solverbridge --uninstall              # remove the app, and the tools if you want
 ```
+
+To update, get the newest version (`git pull` in the cloned folder, or a
+new clone) and run `./setup.sh` again. It replaces the installed app and
+keeps the installed tools.
 
 Uninstall only deletes folders the setup created itself. It removes the line
 it added to `~/.bashrc` and keeps a backup (`~/.bashrc.before-solverbridge-uninstall`).
@@ -209,7 +234,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by the scripts and the window: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
-| `assets/` | Logo (`logo.svg`), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshot |
+| `assets/` | Logo (`logo.svg`), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
 
 ## Where to change things
 
