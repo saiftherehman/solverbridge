@@ -294,8 +294,24 @@ the other libraries live in the reports environment.
 
 SolverBridge is released under the MIT licence (see `LICENSE`).
 
-Every tool installed here is free and open source (CalculiX GPL-2.0,
-MYSTRAN, OpenCourant AGPL-3.0, OpenFOAM GPL-3.0, FreeCAD LGPL, Gmsh GPL,
-ParaView BSD). The document libraries are MIT (python-pptx, python-docx),
-BSD (reportlab) and PSF-based (matplotlib). Each tool keeps its own licence; this project only downloads
-and installs them from their official sources.
+It contains no code of the tools it sets up. It downloads each tool from its
+official source and runs it as a separate program, so every tool keeps its
+own licence and the MIT licence covers only SolverBridge's own files.
+
+| Tool or library | Licence | Source |
+|---|---|---|
+| OpenCourant | AGPL-3.0 | github.com/OpenCourant/OpenCourant |
+| CalculiX | GPL-2.0 | dhondt.de |
+| MYSTRAN | MIT | github.com/MystranSolver/MYSTRAN |
+| OpenFOAM | GPL-3.0 | openfoam.com, conda-forge |
+| Gmsh 4 (gmsh.info) / Gmsh 5 (PyPI fallback) | GPL-2.0-or-later / AGPL-3.0-or-later | gmsh.info, pypi.org/project/gmsh |
+| ParaView | BSD-3-Clause | paraview.org |
+| FreeCAD | LGPL-2.1-or-later | github.com/FreeCAD/FreeCAD |
+| Miniforge (conda) | BSD-3-Clause | github.com/conda-forge/miniforge |
+| python-pptx, python-docx | MIT | conda-forge |
+| reportlab | BSD | conda-forge |
+| matplotlib | PSF-based (Matplotlib licence) | conda-forge |
+| PyGObject, GTK 3 (the window) | LGPL-2.1-or-later | the Linux distribution |
+
+These licences cover the programs; they set no conditions on the models you
+run with them or the results you get.

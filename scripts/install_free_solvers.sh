@@ -378,7 +378,7 @@ fi
 
 # ---------------------------------------------------------------- Gmsh
 # Gmsh: the gmsh.info build, or the PyPI wheel when gmsh.info was down (the
-# wheel holds libgmsh and gmsh.py; bin/gmsh starts it with python3). Where the
+# wheel holds libgmsh, gmsh.py and its own start script, run with python3). Where the
 # system lacks libGLU (minimal desktops), libGLU.so.1 is taken from conda-forge
 # into gmsh/syslibs and bin/gmsh becomes a wrapper that loads it.
 gmsh_from_tgz() {   # $1 archive -> prints the Gmsh folder
@@ -393,16 +393,13 @@ gmsh_from_wheel() {   # $1 wheel -> prints the Gmsh folder
     dest="$PREFIX/gmsh-$ver-pypi"; tmp="$PREFIX/.gmsh-wheel"
     rm -rf "${dest:?}" "${tmp:?}"; mkdir -p "$dest/lib" "$dest/bin"
     python3 -m zipfile -e "$1" "$tmp" || { rm -rf "$tmp"; return 1; }
-    cp "$tmp/gmsh.py" "$dest/" && cp "$tmp"/gmsh-*.data/data/lib/libgmsh.so* "$dest/lib/" || { rm -rf "$tmp"; return 1; }
+    # Gmsh's own files only: the module, the library and the wheel's start script
+    cp "$tmp/gmsh.py" "$dest/" && cp "$tmp"/gmsh-*.data/data/lib/libgmsh.so* "$dest/lib/" \
+        && cp "$tmp"/gmsh-*.data/scripts/gmsh "$dest/bin/gmsh-start" || { rm -rf "$tmp"; return 1; }
     rm -rf "$tmp"
-    cat > "$dest/bin/gmsh" <<'PY'
-#!/usr/bin/env python3
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-import gmsh
-gmsh.initialize(sys.argv, run=True)
-gmsh.finalize()
-PY
+    # the start script says "python", which many systems only have as python3
+    printf '#!/bin/bash\nexport PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}"\nexec python3 "%s/bin/gmsh-start" "$@"\n' \
+        "$dest" "$dest" > "$dest/bin/gmsh"
     chmod +x "$dest/bin/gmsh"
     echo "$dest"
 }
