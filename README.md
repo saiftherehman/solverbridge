@@ -209,7 +209,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by the scripts and the window: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
-| `assets/` | Logo and screenshot |
+| `assets/` | Logo (`logo.svg`), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshot |
 
 ## Where to change things
 

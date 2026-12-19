@@ -52,6 +52,7 @@ Terminal=false
 Categories=Education;Science;Engineering;
 DESKTOP
     ln -sf "$APP_DIR/setup.sh" "$LAUNCHER"
+    mkdir -p "$(dirname "$SYMBOLIC_ICON")" && cp "$APP_DIR/assets/$APP_NAME-symbolic.svg" "$SYMBOLIC_ICON"
     command -v update-desktop-database >/dev/null && update-desktop-database "$(dirname "$DESKTOP_FILE")" 2>/dev/null
     echo "Done: \"SolverBridge\" is in the applications menu, and the command solverbridge opens it."
     case ":$PATH:" in *":$(dirname "$LAUNCHER"):"*) ;; *) echo "(the command works after the next login, when ~/.local/bin is on PATH)";; esac
