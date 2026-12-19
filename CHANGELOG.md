@@ -3,6 +3,10 @@
 ## 0.4.0 (2026-12-19)
 
 Fixed
+- Status colours (installed, running, failed) were made for a light window
+  and hard to read in dark mode. They now follow the theme: darker shades on
+  light, lighter shades on dark, both with WCAG AA contrast, and they switch
+  when the system mode changes while the window is open.
 - The window showed a generic icon in the GNOME overview: the window, the
   menu entry and its file name now share one id
   (`io.github.saiftherehman.SolverBridge`). Running `./setup.sh` again

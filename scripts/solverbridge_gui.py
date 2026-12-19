@@ -48,16 +48,20 @@ APP_ID = "io.github.saiftherehman.SolverBridge"   # same as APP_ID in select_too
 # Miniforge is not in tracks.conf: the scripts add it when a tool needs it
 HELPER_TOOLS = {"miniforge": ("Miniforge", "conda package manager, needed by the chosen tools")}
 
-CSS = b"""
+CSS = """
 .track-title { font-weight: bold; }
 .section { font-weight: bold; margin-top: 14px; }
 .big { font-size: 18px; font-weight: bold; }
-.state-ok { color: #2e7d32; }
-.state-fail { color: #c62828; }
-.state-run { color: #1f5fa8; }
+.state-ok { color: %(ok)s; }
+.state-fail { color: %(fail)s; }
+.state-run { color: %(run)s; }
 .log { font-family: monospace; font-size: 12px; }
 row:selected label { color: inherit; }
 """
+# status colours with WCAG AA contrast on the theme's background: darker shades
+# on a light window, lighter ones on a dark window
+STATE_COLORS = {"light": {"ok": "#2e7d32", "fail": "#c62828", "run": "#1f5fa8"},
+                "dark": {"ok": "#81c784", "fail": "#ef9a9a", "run": "#90caf9"}}
 
 
 # --------------------------------------------------------------------------- data
@@ -664,20 +668,37 @@ class InstallerWindow(Gtk.ApplicationWindow):
         dialog.destroy()
 
 
+def is_dark(widget):
+    """True when the theme's window background is dark (works for any theme, not only *-dark names)."""
+    found, color = widget.get_style_context().lookup_color("theme_bg_color")
+    if not found:
+        return False
+    return 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue < 0.5
+
+
 class InstallerApp(Gtk.Application):
 
     def __init__(self):
         Gtk.Application.__init__(self, application_id=APP_ID)
 
     def do_activate(self):
-        provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
+        self.provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         window = InstallerWindow(self)
+        # follow the system's light or dark mode, also when it changes while the window is open
+        settings = Gtk.Settings.get_default()
+        for prop in ("notify::gtk-theme-name", "notify::gtk-application-prefer-dark-theme"):
+            settings.connect(prop, lambda *_: GLib.idle_add(self.load_css, window))
+        self.load_css(window)
         window.show_all()
         window.update_selection_note()
         window.update_installed()
+
+    def load_css(self, window):
+        colors = STATE_COLORS["dark" if is_dark(window) else "light"]
+        self.provider.load_from_data((CSS % colors).encode())
+        return False
 
 
 if __name__ == "__main__":
