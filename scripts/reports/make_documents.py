@@ -3,7 +3,7 @@
 
     make_documents.py <results folder>/run.json [more run.json ...]
         [--label A --label B ...] [--formats pptx,pdf,docx,csv]
-        [--template deck.pptx|deck.potx] [--name ..] [--email ..] [--company ..]
+        [--template deck.pptx|deck.potx] [--logo logo.png] [--credit] [--name ..] [--email ..] [--company ..]
         [--project ..] [--install-dir ~/solverbridge]
 
 run.json is written by the Run page when a run ends. One run.json: documents
@@ -28,6 +28,21 @@ MAX_VARIANTS = 4
 DEFAULT_INSTALL_DIR = os.path.join(os.path.expanduser("~"), "solverbridge")
 
 
+def usable_logo(path):
+    """An existing PNG or JPG that can be read (SVG must be converted first; the app does that)."""
+    if not os.path.isfile(path) or not path.lower().endswith((".png", ".jpg", ".jpeg")):
+        return False
+    try:
+        from PIL import Image
+        with Image.open(path) as img:
+            img.verify()
+    except ImportError:
+        return True                   # cannot check without Pillow; the writers will say if it fails
+    except Exception:                 # Pillow raises many kinds for broken files
+        return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description="Make documents of a finished run.")
     parser.add_argument("run_json", nargs="+")
@@ -36,6 +51,8 @@ def main():
     parser.add_argument("--out", help="folder for comparison documents (default: the variants' main folder, "
                                       "else the latest variant's folder)")
     parser.add_argument("--template", help=".pptx or .potx file for the slide deck")
+    parser.add_argument("--logo", help="PNG or JPG logo for the title page and the footers")
+    parser.add_argument("--credit", action="store_true", help='"Made with SolverBridge" on the title page')
     for field in ("name", "email", "company", "project"):
         parser.add_argument("--" + field, default="")
     parser.add_argument("--install-dir", default=os.environ.get("INSTALL_PREFIX") or DEFAULT_INSTALL_DIR)
@@ -47,6 +64,8 @@ def main():
         sys.exit("Unknown format(s): %s. Choose from %s." % (", ".join(sorted(unknown)) or "none", ", ".join(FORMATS)))
     if args.template and not (os.path.isfile(args.template) and args.template.lower().endswith((".pptx", ".potx"))):
         sys.exit("The template must be an existing .pptx or .potx file: %s" % args.template)
+    if args.logo and not usable_logo(args.logo):
+        sys.exit("The logo must be an existing PNG or JPG image: %s" % args.logo)
     if len(args.run_json) > MAX_VARIANTS:
         sys.exit("Compare at most %d runs." % MAX_VARIANTS)
     if args.label and len(args.label) != len(args.run_json):
@@ -75,6 +94,8 @@ def main():
         content = compare(runs, labels, out_dir, author, args.install_dir)
         base = "comparison"
 
+    content.logo = os.path.abspath(args.logo) if args.logo else None
+    content.credit = args.credit
     made, skipped = [], []
     writers = (("pptx", "deck", "python-pptx and Pillow"), ("pdf", "pdf", "reportlab and Pillow"),
                ("docx", "word", "python-docx"))

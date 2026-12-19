@@ -40,12 +40,19 @@ class Content:
         self.title = title
         self.subtitle = subtitle
         self.author = author          # {name, email, company, project}, any may be missing
+        self.logo = None              # PNG or JPG for the title page and the footers, optional
+        self.credit = False           # "Made with SolverBridge" on the title page, only when asked for
         self.sections = []
         self.csv_files = []
         self.notes = []               # what could not be made, shown at the end
 
     def add(self, *args, **kwargs):
         self.sections.append(Section(*args, **kwargs))
+
+
+CREDIT_TEXT = "Made with SolverBridge, github.com/saiftherehman/solverbridge"
+CREDIT_ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                           "assets", "logo-128.png")
 
 
 def author_lines(author):

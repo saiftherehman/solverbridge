@@ -111,6 +111,37 @@ class Documents(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(out, "images", "frequencies.png")))
         self.assertTrue(os.path.isfile(os.path.join(out, "csv", "key_results.csv")))
 
+    def test_logo_and_credit_only_when_asked(self):
+        from PIL import Image
+        logo = os.path.join(self.dir, "logo.png")
+        Image.new("RGBA", (400, 100), (239, 108, 0, 255)).save(logo)
+        _path, run = run_summary(self.dir, "plate", "modal.F06")
+        pictures = {}
+        for case, (with_logo, credit) in {"plain": (None, False), "both": (logo, True)}.items():
+            content = self.collect.collect(run, os.path.join(self.dir, case), {}, self.nowhere)
+            content.logo, content.credit = with_logo, credit
+            prs = pptx.Presentation(self.deck.write(content, os.path.join(self.dir, case + ".pptx")))
+            pictures[case] = [sum(1 for sh in slide.shapes if sh.shape_type == 13) for slide in prs.slides]
+            doc = docx.Document(self.word.write(content, os.path.join(self.dir, case + ".docx")))
+            pictures[case + "-word-header"] = len(doc.sections[0].header._element.xpath(".//pic:pic"))
+            self.pdf.write(content, os.path.join(self.dir, case + ".pdf"))
+        plain, both = pictures["plain"], pictures["both"]
+        self.assertEqual(both[0], plain[0] + 2)                      # title slide: logo and credit icon
+        self.assertEqual(both[1:], [n + 1 for n in plain[1:]])       # every other slide: the logo
+        self.assertEqual((pictures["plain-word-header"], pictures["both-word-header"]), (0, 1))
+
+    def test_logo_check(self):
+        import make_documents
+        good = os.path.join(self.dir, "logo.png")
+        from PIL import Image
+        Image.new("RGB", (10, 10)).save(good)
+        broken = os.path.join(self.dir, "broken.png")
+        with open(broken, "w") as f:
+            f.write("not an image")
+        self.assertTrue(make_documents.usable_logo(good))
+        self.assertFalse(make_documents.usable_logo(broken))
+        self.assertFalse(make_documents.usable_logo(os.path.join(self.dir, "logo.svg")))
+
     def test_side_by_side(self):
         from PIL import Image
         import pictures

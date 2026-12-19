@@ -776,6 +776,11 @@ class RunPage(Gtk.Box):
             argv += ["--out", options["out"]]
         if options["template"]:
             argv += ["--template", options["template"]]
+        logo = logo_for_documents(options.get("logo"))
+        if logo:
+            argv += ["--logo", logo]
+        if options.get("credit"):
+            argv.append("--credit")
         for key, _label in AUTHOR_FIELDS:
             if options["author"].get(key):
                 argv += ["--" + key, options["author"][key]]
@@ -872,7 +877,31 @@ class DocumentOptions(Gtk.Box):
             grid.attach(Gtk.Label(label=label, xalign=0), 0, i, 1, 1)
             grid.attach(entry, 1, i, 1, 1)
             self.entries[key] = entry
+        logo_row = Gtk.Box(spacing=8)
+        self.logo = Gtk.FileChooserButton(title="Choose a logo or picture", action=Gtk.FileChooserAction.OPEN)
+        images = Gtk.FileFilter()
+        images.set_name("Images (.png, .jpg, .svg)")
+        for pattern in ("*.png", "*.jpg", "*.jpeg", "*.svg", "*.PNG", "*.JPG", "*.JPEG", "*.SVG"):
+            images.add_pattern(pattern)
+        self.logo.add_filter(images)
+        if os.path.isfile(self.settings.get("logo") or ""):
+            self.logo.set_filename(self.settings["logo"])
+        no_logo = Gtk.Button(label="No logo")
+        no_logo.connect("clicked", lambda *_: self.logo.unselect_all())
+        logo_row.pack_start(self.logo, True, True, 0)
+        logo_row.pack_start(no_logo, False, False, 0)
+        grid.attach(Gtk.Label(label="Logo", xalign=0), 0, len(AUTHOR_FIELDS), 1, 1)
+        grid.attach(logo_row, 1, len(AUTHOR_FIELDS), 1, 1)
         self.pack_start(grid, False, False, 0)
+        hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=(
+            "Shown on the title page and small in the footer of every page; your details and the logo are "
+            "all optional."))
+        hint.get_style_context().add_class("dim-label")
+        self.pack_start(hint, False, False, 0)
+        self.credit = Gtk.CheckButton(label="Credit SolverBridge: a small \"Made with SolverBridge\" line with its "
+                                            "icon on the title page")
+        self.credit.set_active(self.settings.get("credit", False))
+        self.pack_start(self.credit, False, False, 0)
         self.remember = Gtk.CheckButton(label="Remember these choices on this computer")
         self.remember.set_active(self.settings.get("remember", True))
         self.pack_start(self.remember, False, False, 4)
@@ -883,6 +912,8 @@ class DocumentOptions(Gtk.Box):
     def values(self):
         return {"formats": [k for k, c in self.checks.items() if c.get_active()],
                 "template": self.template.get_filename(),
+                "logo": self.logo.get_filename(),
+                "credit": self.credit.get_active(),
                 "author": {k: e.get_text().strip() for k, e in self.entries.items() if e.get_text().strip()},
                 "remember": self.remember.get_active()}
 
@@ -1060,6 +1091,27 @@ class CompareDialog(Gtk.Dialog):
             return None
         self.options.save({k: v for k, v in values.items() if k != "out"})    # the folder is per comparison
         return variants, values
+
+
+LOGO_HEIGHT_PX = 400              # an SVG logo is drawn at this height for the documents
+
+
+def logo_for_documents(path):
+    """A PNG or JPG the document libraries can place; an SVG is drawn to PNG first. None without a logo
+    or when it cannot be read."""
+    if not path or not os.path.isfile(path):
+        return None
+    if not path.lower().endswith(".svg"):
+        return path
+    from gi.repository import GdkPixbuf
+    try:
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, -1, LOGO_HEIGHT_PX, True)
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        out = os.path.join(CONFIG_DIR, "logo-from-svg.png")
+        pixbuf.savev(out, "png", [], [])
+        return out
+    except GLib.Error:
+        return None
 
 
 def load_document_settings():

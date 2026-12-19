@@ -175,8 +175,11 @@ hyperthreading, a small crash model took 23 s on 4 threads, 29 s on 2 and
 
 When a run ends, the page asks whether to make documents (also under **Make
 documents**). Pick any of a slide deck (`.pptx`), a PDF report, a Word report (`.docx`) and CSV files. An own
-slide template (`.pptx` or `.potx`) and name, email, company and project
-are optional; without them the documents are made without those fields.
+slide template (`.pptx` or `.potx`), name, email, company and project, and a
+logo (PNG, JPG or SVG; on the title page and small in every footer) are
+optional; without them the documents are made without those fields. A
+"Credit SolverBridge" tick box, off by default, adds a small "Made with
+SolverBridge" line with its icon to the title page.
 The documents need a few Python libraries: python-pptx (deck), reportlab
 (PDF), python-docx (Word), Pillow, and matplotlib for the plots. SolverBridge
 uses them wherever they already are, in its Result documents tool or in the
@@ -265,7 +268,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by the scripts and the window: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
-| `assets/` | Logo (`logo.svg`), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
+| `assets/` | Logo (`logo.svg`, and `logo-128.png` for the optional credit in documents), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
 
 ## Where to change things
 

@@ -11,7 +11,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.util import Emu, Inches, Pt
 
-from collect import author_lines
+from collect import CREDIT_ICON, CREDIT_TEXT, author_lines
 
 ACCENT = RGBColor(0x1F, 0x5F, 0xA8)
 DARK = RGBColor(0x22, 0x22, 0x22)
@@ -78,6 +78,26 @@ def text_box(slide, left, top, width, height, lines, size=14, color=DARK, bold=F
     return box
 
 
+def add_logo(slide, logo, right, top, height):
+    """The logo with its right edge at right, keeping its proportions."""
+    if not logo:
+        return
+    from PIL import Image
+    with Image.open(logo) as img:
+        w, h = img.size
+    width = int(height * w / h)
+    slide.shapes.add_picture(logo, right - width, top, Emu(width), Emu(int(height)))
+
+
+def add_credit(slide, prs):
+    """Small icon and line at the bottom left of the title slide."""
+    size = Inches(0.3)
+    top = prs.slide_height - Inches(0.6)
+    slide.shapes.add_picture(CREDIT_ICON, MARGIN, top, size, size)
+    text_box(slide, MARGIN + size + Inches(0.1), top - Inches(0.02), Inches(8), Inches(0.35), [CREDIT_TEXT],
+             size=10, color=GREY)
+
+
 def title_slide(prs, layout, content, templated):
     slide = prs.slides.add_slide(layout)
     date = datetime.date.today().strftime("%d %B %Y").lstrip("0")
@@ -92,6 +112,9 @@ def title_slide(prs, layout, content, templated):
             text_box(slide, MARGIN, prs.slide_height - Inches(2.2), prs.slide_width - 2 * MARGIN, Inches(1.6), lines)
         keep = {x.placeholder_format.idx for x in (title, subtitle) if x is not None}
         drop_placeholders(slide, keep)            # other boxes of the template's title layout stay empty
+        add_logo(slide, content.logo, prs.slide_width - MARGIN, Inches(0.4), Inches(0.9))
+        if content.credit:
+            add_credit(slide, prs)
         return
     drop_placeholders(slide, set())
     bar = slide.shapes.add_shape(1, MARGIN, Inches(2.3), Inches(1.2), Inches(0.08))
@@ -100,9 +123,12 @@ def title_slide(prs, layout, content, templated):
     bar.line.fill.background()
     text_box(slide, MARGIN, Inches(2.5), prs.slide_width - 2 * MARGIN, Inches(1.4), [content.title], size=36, bold=True)
     text_box(slide, MARGIN, Inches(3.9), prs.slide_width - 2 * MARGIN, Inches(2.0), lines, size=16, color=GREY)
+    add_logo(slide, content.logo, prs.slide_width - MARGIN, Inches(0.5), Inches(0.9))
+    if content.credit:
+        add_credit(slide, prs)
 
 
-def section_slide(prs, layout, section, footer, templated):
+def section_slide(prs, layout, section, footer, templated, logo=None):
     slide = prs.slides.add_slide(layout)
     width, height = prs.slide_width, prs.slide_height
     title = next((p for p in slide.placeholders if p.placeholder_format.type in TITLE_TYPES), None)
@@ -135,6 +161,7 @@ def section_slide(prs, layout, section, footer, templated):
         add_picture(slide, section.image, section.caption, left, top, usable, bottom - top)
     if footer:
         text_box(slide, MARGIN, height - Inches(0.5), usable, Inches(0.3), [footer], size=10, color=GREY)
+    add_logo(slide, logo, width - MARGIN, height - Inches(0.55), Inches(0.35))
 
 
 def add_table(slide, rows, left, top, width, height):
@@ -171,10 +198,10 @@ def write(content, path, template=None):
     footer = " | ".join(p for p in (content.author.get("name"), content.author.get("company"),
                                     content.author.get("project")) if p)
     for section in content.sections:
-        section_slide(prs, content_layout, section, footer, templated)
+        section_slide(prs, content_layout, section, footer, templated, content.logo)
     if content.notes:
         section_slide(prs, content_layout, type(content.sections[0])("Not included", bullets=content.notes),
-                      footer, templated)
+                      footer, templated, content.logo)
     props = prs.core_properties
     props.title = content.title
     props.author = props.last_modified_by = content.author.get("name", "")
