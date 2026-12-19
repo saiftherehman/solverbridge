@@ -13,6 +13,7 @@ import re
 from collections import Counter, OrderedDict, defaultdict
 
 from decks import read_nastran
+from nastran_fixes import missing_materials, placeholder_mat1, plan_solution
 from nastran_to_mystran import solution
 
 # Nastran element -> (CalculiX type by number of nodes)
@@ -115,7 +116,14 @@ def _case_control(case):
 def convert(path, out_dir, report, install_dir, check=False):
     name = os.path.splitext(os.path.basename(path))[0]
     executive, case, cards = read_nastran(path)
-    sol = solution(executive) or "101"
+    sol = solution(executive)
+    if sol is None:
+        sol, case, _extra, note = plan_solution(cards)
+        report.approximated(note)
+    for mid in missing_materials(cards):
+        cards.append(placeholder_mat1(mid)[0])
+        report.manual("Material %d is used by a property but not defined: a PLACEHOLDER (steel in mm, t, s) was "
+                      "added so the deck runs. Replace it with the real material." % mid)
     analysis = {"1": "static", "101": "static", "STATICS": "static", "3": "modes", "103": "modes",
                 "MODES": "modes", "5": "buckling", "105": "buckling", "BUCKLING": "buckling"}.get(sol)
     if analysis is None:

@@ -1,0 +1,46 @@
+ .. READING LS-DYNA INPUT FORMAT MODEL
+************************************************************************
+**                                                                    **
+**                                                                    **
+**                        OpenRadioss Starter                         **
+**                                                                    **
+**            Non-linear Finite Element Analysis Software             **
+**                                                                    **
+**                         OpenRadioss Engine                         **
+ ROOT: X01_initial_velocity_fixed_base  RESTART: 0001
+ NUMBER OF HMPP PROCESSES     4
+ 19/12/2026
+ NC=       0 T= 0.0000E+00 DT= 7.3137E-07 ERR=  0.0% DM/M= 0.0000E+00
+     ANIMATION FILE: X01_initial_velocity_fixed_baseA001 WRITTEN
+ NC=     100 T= 7.3137E-05 DT= 7.3137E-07 ERR=  0.0% DM/M= 0.0000E+00
+ ELAPSED TIME=          0.13 s  REMAINING TIME=         26.70 s
+ NC=     200 T= 1.4627E-04 DT= 7.3137E-07 ERR=  0.0% DM/M= 0.0000E+00
+ ELAPSED TIME=          0.18 s  REMAINING TIME=         18.26 s
+ NC=     300 T= 2.1448E-04 DT= 5.3346E-07 ERR= -0.0% DM/M= 0.0000E+00
+ ELAPSED TIME=          0.23 s  REMAINING TIME=         15.89 s
+ NC=     400 T= 2.6779E-04 DT= 5.3298E-07 ERR= -0.0% DM/M= 0.0000E+00
+ ELAPSED TIME=          0.29 s  REMAINING TIME=         15.91 s
+ NC=   30000 T= 1.3848E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         18.94 s  REMAINING TIME=          1.58 s
+ NC=   30100 T= 1.3892E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.00 s  REMAINING TIME=          1.52 s
+ NC=   30200 T= 1.3936E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.06 s  REMAINING TIME=          1.46 s
+ NC=   30300 T= 1.3981E-02 DT= 4.4362E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.12 s  REMAINING TIME=          1.39 s
+ NC=   30400 T= 1.4025E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.18 s  REMAINING TIME=          1.33 s
+ NC=   30500 T= 1.4069E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.25 s  REMAINING TIME=          1.27 s
+ NC=   30600 T= 1.4114E-02 DT= 4.4360E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.30 s  REMAINING TIME=          1.21 s
+ NC=   30700 T= 1.4158E-02 DT= 4.4360E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.37 s  REMAINING TIME=          1.15 s
+ NC=   30800 T= 1.4202E-02 DT= 4.4360E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.43 s  REMAINING TIME=          1.09 s
+ NC=   30900 T= 1.4247E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ ELAPSED TIME=         19.49 s  REMAINING TIME=          1.03 s
+ NC=   31000 T= 1.4291E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+ NC=   32599 T= 1.5000E-02 DT= 4.4361E-07 ERR= -0.1% DM/M= 0.0000E+00
+     NORMAL TERMINATION      
+     TOTAL NUMBER OF CYCLES  :   32599

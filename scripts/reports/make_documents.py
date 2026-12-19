@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Make documents of a finished run, or compare 2 to 4 runs.
+
+    make_documents.py <results folder>/run.json [more run.json ...]
+        [--label A --label B ...] [--formats pptx,pdf,docx,csv]
+        [--template deck.pptx|deck.potx] [--name ..] [--email ..] [--company ..]
+        [--project ..] [--install-dir ~/solverbridge]
+
+run.json is written by the Run page when a run ends. One run.json: documents
+of that run in <results folder>/documents/. Two to four: one set of
+comparison documents in comparison_<date-time>/ next to the first model, with
+the first run as the reference. Needs the "Result documents" tool (its Python
+environment has python-pptx, python-docx, reportlab and matplotlib).
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from collect import collect, compare, comparison_folder   # noqa: E402
+
+FORMATS = ("pptx", "pdf", "docx", "csv")
+MAX_VARIANTS = 4
+DEFAULT_INSTALL_DIR = os.path.join(os.path.expanduser("~"), "solverbridge")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Make documents of a finished run.")
+    parser.add_argument("run_json", nargs="+")
+    parser.add_argument("--label", action="append", default=[], help="name of each variant, in order")
+    parser.add_argument("--formats", default=",".join(FORMATS))
+    parser.add_argument("--template", help=".pptx or .potx file for the slide deck")
+    for field in ("name", "email", "company", "project"):
+        parser.add_argument("--" + field, default="")
+    parser.add_argument("--install-dir", default=os.environ.get("INSTALL_PREFIX") or DEFAULT_INSTALL_DIR)
+    args = parser.parse_args()
+
+    formats = [f.strip() for f in args.formats.split(",") if f.strip()]
+    unknown = set(formats) - set(FORMATS)
+    if unknown or not formats:
+        sys.exit("Unknown format(s): %s. Choose from %s." % (", ".join(sorted(unknown)) or "none", ", ".join(FORMATS)))
+    if args.template and not (os.path.isfile(args.template) and args.template.lower().endswith((".pptx", ".potx"))):
+        sys.exit("The template must be an existing .pptx or .potx file: %s" % args.template)
+    if len(args.run_json) > MAX_VARIANTS:
+        sys.exit("Compare at most %d runs." % MAX_VARIANTS)
+    if args.label and len(args.label) != len(args.run_json):
+        sys.exit("Give one --label per run, or none.")
+    runs = []
+    for path in args.run_json:
+        try:
+            with open(path) as f:
+                runs.append(json.load(f))
+        except (OSError, ValueError, KeyError) as err:
+            sys.exit("Cannot read the run summary %s: %s" % (path, err))
+
+    author = {k: getattr(args, k).strip() for k in ("name", "email", "company", "project") if getattr(args, k).strip()}
+    if len(runs) == 1:
+        run = runs[0]
+        out_dir = os.path.join(os.path.dirname(os.path.abspath(args.run_json[0])), "documents")
+        os.makedirs(out_dir, exist_ok=True)
+        print("Collecting the results of %s (%s) ..." % (run["name"], run["solver"]), flush=True)
+        content = collect(run, out_dir, author, args.install_dir)
+        base = re.sub(r"[^\w.-]+", "_", run["name"]) + "_results"
+    else:
+        labels = args.label or ["%s (%s)" % (chr(65 + i), r["name"]) for i, r in enumerate(runs)]
+        out_dir = comparison_folder(runs)
+        os.makedirs(out_dir, exist_ok=True)
+        print("Comparing %s ..." % ", ".join(labels), flush=True)
+        content = compare(runs, labels, out_dir, author, args.install_dir)
+        base = "comparison"
+
+    made = []
+    if "pptx" in formats:
+        import deck
+        made.append(deck.write(content, os.path.join(out_dir, base + ".pptx"), args.template))
+    if "pdf" in formats:
+        import pdf
+        made.append(pdf.write(content, os.path.join(out_dir, base + ".pdf")))
+    if "docx" in formats:
+        import word
+        made.append(word.write(content, os.path.join(out_dir, base + ".docx")))
+    if "csv" in formats:
+        made += content.csv_files
+    elif content.csv_files:
+        # the CSV files are written while collecting; keep them only when asked for
+        for path in content.csv_files:
+            os.remove(path)
+        try:
+            os.rmdir(os.path.join(out_dir, "csv"))
+        except OSError:
+            pass
+
+    print("Folder: " + out_dir)
+    print("Written:")
+    for path in made:
+        print("  " + os.path.relpath(path, out_dir))
+    for note in content.notes:
+        print("Note: " + note)
+
+
+if __name__ == "__main__":
+    main()

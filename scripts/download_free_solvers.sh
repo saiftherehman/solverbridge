@@ -82,6 +82,22 @@ if want paraview; then
     done
 fi
 
+# Gmsh: the stable build from gmsh.info; when that site does not answer (it
+# was down several times in December 2026), the official Gmsh wheel from PyPI,
+# which holds the same program (install_free_solvers.sh handles both)
+GMSH_TGZ=https://gmsh.info/bin/Linux/gmsh-stable-Linux64.tgz
+if want gmsh; then
+    if curl -sfIL --max-time 20 -o /dev/null "$GMSH_TGZ"; then
+        GMSH_URL=$GMSH_TGZ
+    else
+        echo "gmsh.info does not answer: taking Gmsh from PyPI instead"
+        GMSH_URL=$(curl -sf --max-time 30 https://pypi.org/pypi/gmsh/json | python3 -c '
+import json, sys
+files = json.load(sys.stdin)["urls"]
+print(next((f["url"] for f in files if f["filename"].endswith("manylinux_2_24_x86_64.whl")), ""))' 2>/dev/null)
+    fi
+fi
+
 # OpenFOAM (OpenCFD release): newest numeric tag of the official run-time image
 APPTAINER=$(command -v apptainer || command -v singularity)
 if want openfoam && [ -n "$APPTAINER" ]; then
@@ -101,7 +117,7 @@ LIST=(
   "paraview|ParaView (post-processing)|$PV_URL"
   "freecad|FreeCAD AppImage (CAD + FEM with CalculiX)|$FREECAD_URL"
   "freecad|FreeCAD checksum|$FREECAD_SHA_URL"
-  "gmsh|Gmsh (mesher)|https://gmsh.info/bin/Linux/gmsh-stable-Linux64.tgz"
+  "gmsh|Gmsh (mesher)|$GMSH_URL"
   "miniforge|Miniforge (conda, e.g. for CalculiX on CentOS)|https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh"
 )
 
@@ -193,6 +209,9 @@ if want openfoam; then
         progress dl-none openfoam
     fi
 fi
+
+# Result documents: nothing to download, the installer takes them from conda-forge
+want reports && progress dl-none reports
 
 wait
 echo "--------------------------------------------------------------------"

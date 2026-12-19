@@ -28,6 +28,7 @@ TARGETS = {
     "pamcrash": [("opencourant", "OpenCourant", "pamcrash_to_opencourant")],
     "fluent": [("openfoam", "OpenFOAM", "fluent_to_openfoam")],
     "starccm": [("openfoam", "OpenFOAM", "fluent_to_openfoam")],
+    "starcd": [("openfoam", "OpenFOAM", "fluent_to_openfoam")],
 }
 
 DEFAULT_INSTALL_DIR = os.path.join(os.path.expanduser("~"), "solverbridge")

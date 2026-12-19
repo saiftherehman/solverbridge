@@ -13,6 +13,7 @@ import subprocess
 from collections import Counter
 
 from decks import read_nastran
+from nastran_fixes import missing_materials, placeholder_mat1, plan_solution
 from report import summarize_counts
 
 # solution sequences MYSTRAN runs
@@ -47,12 +48,20 @@ def convert(path, out_dir, report, install_dir, check=False):
     name = os.path.splitext(os.path.basename(path))[0]
     executive, case, cards = read_nastran(path)
     sol = solution(executive)
+    header, extra = None, ""
     if sol is None:
-        report.manual("No SOL statement (bulk data only): add executive and case control, e.g. SOL 101 ... CEND, "
-                      "SUBCASE with LOAD and SPC, BEGIN BULK.")
-    elif sol in MYSTRAN_SOLS:
+        sol, case_lines, extra, note = plan_solution(cards)
+        header = ["$ added by SolverBridge: the deck had no executive and case control", "SOL %s" % sol, "CEND"]
+        header += case_lines
+        report.approximated(note)
+    for mid in missing_materials(cards):
+        _card, text = placeholder_mat1(mid)
+        extra += text
+        report.manual("Material %d is used by a property but not defined: a PLACEHOLDER MAT1 (steel in mm, t, s) "
+                      "was added so the deck runs. Replace it with the real material." % mid)
+    if sol in MYSTRAN_SOLS and header is None:
         report.converted("Solution SOL %s (%s) is run by MYSTRAN." % (sol, MYSTRAN_SOLS[sol]))
-    else:
+    elif sol not in MYSTRAN_SOLS:
         report.manual("SOL %s (%s) is not available in MYSTRAN, which solves linear statics, normal modes and "
                       "buckling only. Convert to CalculiX instead." % (sol, OTHER_SOLS.get(sol, "this solution type")))
 
@@ -70,7 +79,7 @@ def convert(path, out_dir, report, install_dir, check=False):
 
     # the deck itself is copied line by line; unsupported cards become comments
     deck = os.path.join(out_dir, name + ".bdf")
-    _write_copy(path, deck, missing)
+    _write_copy(path, deck, missing, header, extra)
     report.outputs.append(deck)
     report.info("Results: %s.F06 (text: displacements, stresses, frequencies); add PARAM, POST, -1 for an OP2 file "
                 "(pyNastran, ParaView)." % name)
@@ -79,23 +88,39 @@ def convert(path, out_dir, report, install_dir, check=False):
     report.run_command = "cd %s && mystran %s.bdf" % (out_dir, name)
 
 
-def _write_copy(src, dst, drop):
-    """Copy the deck; cards in drop (and their continuation lines) are commented out."""
-    with open(src, errors="replace") as f, open(dst, "w") as out:
+def _write_copy(src, dst, drop, header=None, extra=""):
+    """Copy the deck; cards in drop (and their continuation lines) are commented out.
+    header: executive and case control to put in front (the deck had none);
+    extra: bulk data text to add before ENDDATA."""
+    with open(src, errors="replace") as f:
+        lines = f.readlines()
+    has_bulk = any(l.strip().upper().startswith("BEGIN BULK") for l in lines)
+    with open(dst, "w") as out:
         out.write("$ converted for MYSTRAN by SolverBridge\n")
-        dropping, in_bulk = False, False
-        for line in f:
+        if header:
+            out.write("\n".join(header[:3]) + "\n")           # comment, SOL, CEND
+            if not has_bulk:
+                out.write("\n".join(header[3:]) + "\nBEGIN BULK\n")
+        dropping, in_bulk, ended = False, not has_bulk, False
+        for line in lines:
             stripped = line.strip().upper()
             if stripped.startswith("BEGIN BULK"):
                 in_bulk = True
+                if header:
+                    out.write("\n".join(header[3:]) + "\n")
+            if stripped.startswith("ENDDATA"):
+                out.write(extra)
+                ended = True
             if in_bulk and stripped and not stripped.startswith("$"):
-                name = re.split(r"[ ,*]", stripped, 1)[0]
+                name = re.split(r"[ ,*]", stripped, maxsplit=1)[0]
                 if name and not name.startswith("+") and line[:1] not in (" ", ",", "*", "+"):
                     dropping = name in drop
                 if dropping:
                     out.write("$ [not read by MYSTRAN] " + line)
                     continue
             out.write(line)
+        if not ended:
+            out.write(extra + "ENDDATA\n")
 
 
 def _run(deck, out_dir, report, install_dir):

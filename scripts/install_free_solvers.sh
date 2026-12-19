@@ -13,7 +13,7 @@
 #          bash install_free_solvers.sh gmsh ccx        (selected tools; tracks and tools can be mixed)
 #          bash install_free_solvers.sh --list          (show tracks and tools)
 # Other download folder: DOWNLOAD_DIR=/path bash install_free_solvers.sh
-# Tools:   opencourant ccx mystran openfoam paraview freecad gmsh miniforge
+# Tools:   opencourant ccx mystran openfoam paraview freecad gmsh reports miniforge
 #          (opencourant is the continuation of OpenRadioss; "openradioss" is still accepted)
 # The graphical installer solverbridge_gui.py runs this script and the download script.
 #
@@ -377,21 +377,89 @@ if want freecad; then
 fi
 
 # ---------------------------------------------------------------- Gmsh
+# Gmsh: the gmsh.info build, or the PyPI wheel when gmsh.info was down (the
+# wheel holds libgmsh and gmsh.py; bin/gmsh starts it with python3). Where the
+# system lacks libGLU (minimal desktops), libGLU.so.1 is taken from conda-forge
+# into gmsh/syslibs and bin/gmsh becomes a wrapper that loads it.
+gmsh_from_tgz() {   # $1 archive -> prints the Gmsh folder
+    local top; top=$(tar tzf "$1" | head -1 | cut -d/ -f1)
+    # an empty or "." top folder would make the rm below delete the whole install folder
+    if [ -z "$top" ] || [ "$top" = . ] || [ "$top" = .. ]; then return 1; fi
+    rm -rf "${PREFIX:?}/$top"; tar xzf "$1" -C "$PREFIX" && echo "$PREFIX/$top"
+}
+gmsh_from_wheel() {   # $1 wheel -> prints the Gmsh folder
+    local ver dest tmp
+    ver=$(basename "$1" | cut -d- -f2)
+    dest="$PREFIX/gmsh-$ver-pypi"; tmp="$PREFIX/.gmsh-wheel"
+    rm -rf "${dest:?}" "${tmp:?}"; mkdir -p "$dest/lib" "$dest/bin"
+    python3 -m zipfile -e "$1" "$tmp" || { rm -rf "$tmp"; return 1; }
+    cp "$tmp/gmsh.py" "$dest/" && cp "$tmp"/gmsh-*.data/data/lib/libgmsh.so* "$dest/lib/" || { rm -rf "$tmp"; return 1; }
+    rm -rf "$tmp"
+    cat > "$dest/bin/gmsh" <<'PY'
+#!/usr/bin/env python3
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+import gmsh
+gmsh.initialize(sys.argv, run=True)
+gmsh.finalize()
+PY
+    chmod +x "$dest/bin/gmsh"
+    echo "$dest"
+}
 if want gmsh; then
     step gmsh "Gmsh (mesher)"
-    f=$(first "$DL/gmsh-*Linux64*.tgz")
-    if [ -z "$f" ]; then skip "Gmsh (tgz not found)"
-    elif ! gzip -t "$f" 2>/dev/null; then fail "Gmsh (archive incomplete)"
+    tgz=$(first "$DL/gmsh-*Linux64*.tgz")
+    whl=$(first "$DL/gmsh-*manylinux*x86_64.whl")
+    dir=""
+    if [ -n "$tgz" ] && gzip -t "$tgz" 2>/dev/null; then dir=$(gmsh_from_tgz "$tgz"); lib="$dir/bin/gmsh"
+    elif [ -n "$whl" ]; then dir=$(gmsh_from_wheel "$whl"); lib=$(ls "$dir"/lib/libgmsh.so* 2>/dev/null | head -1)
+    fi
+    if [ -z "$dir" ] || [ ! -x "$dir/bin/gmsh" ]; then
+        fail "Gmsh (no complete download in $DL, or an unexpected archive layout)"
     else
-        top=$(tar tzf "$f" | head -1 | cut -d/ -f1)
-        rm -rf "$PREFIX/$top"; tar xzf "$f" -C "$PREFIX"
-        if [ -x "$PREFIX/$top/bin/gmsh" ]; then
-            ln -sfn "$PREFIX/$top" "$PREFIX/gmsh"; ln -sf "$PREFIX/$top/bin/gmsh" "$BIN/gmsh"
-            ok "Gmsh -> $PREFIX/$top"
-            add_alias gmsh "$PREFIX/gmsh/bin/gmsh" "gmsh [part.step]" "Gmsh mesher: STEP/IGES geometry -> tet/hex mesh (.msh, .inp, .unv, .bdf)"
-        else
-            fail "Gmsh (bin/gmsh not found)"
+        ln -sfn "$dir" "$PREFIX/gmsh"
+        for old in "$PREFIX"/gmsh-*-Linux64 "$PREFIX"/gmsh-*-pypi; do     # earlier versions or the other source
+            [ -d "$old" ] && [ "$old" != "$dir" ] && rm -rf "$old"
+        done
+        if missing_libs "$lib" | grep -q libGLU && [ -x "$CONDA" ]; then
+            echo "  libGLU is missing here -> taking it from conda-forge"
+            glu="$PREFIX/envs/glu-download"
+            mkdir -p "$dir/syslibs"
+            conda_run create -y -q -p "$glu" -c conda-forge --override-channels libglu > "$LOGDIR/gmsh_libglu.log" 2>&1 \
+                && cp -L "$glu/lib/libGLU.so.1" "$dir/syslibs/"
+            rm -rf "$glu"
         fi
+        rm -f "$BIN/gmsh"
+        if [ -f "$dir/syslibs/libGLU.so.1" ]; then
+            printf '#!/bin/bash\nexport LD_LIBRARY_PATH="%s:$LD_LIBRARY_PATH"\nexec "%s" "$@"\n' \
+                "$PREFIX/gmsh/syslibs" "$PREFIX/gmsh/bin/gmsh" > "$BIN/gmsh"
+            chmod +x "$BIN/gmsh"
+        else
+            ln -sf "$PREFIX/gmsh/bin/gmsh" "$BIN/gmsh"
+        fi
+        if "$BIN/gmsh" -version > /dev/null 2>&1; then
+            ok "Gmsh $("$BIN/gmsh" -version 2>&1 | tail -1) -> $dir"
+            add_alias gmsh "$BIN/gmsh" "gmsh [part.step]" "Gmsh mesher: STEP/IGES geometry -> tet/hex mesh (.msh, .inp, .unv, .bdf)"
+        else
+            fail "Gmsh installed but does not start (missing: $(missing_libs "$lib" | awk '{print $1}' | tr '\n' ' '); Ubuntu: sudo apt install libglu1-mesa, RHEL: sudo dnf install mesa-libGLU)"
+        fi
+    fi
+fi
+
+# ---------------------------------------------------------------- Result documents
+# Python libraries for the documents the Run page makes (slide deck, PDF, Word,
+# plots). Pinned versions; the list is in scripts/reports/environment.txt.
+if want reports; then
+    step reports "Result documents (python-pptx, python-docx, reportlab, matplotlib)"
+    env="$PREFIX/envs/reports"
+    if [ ! -x "$CONDA" ]; then
+        skip "Result documents (Miniforge is needed and not installed)"
+    elif conda_run create -y -q -p "$env" -c conda-forge --override-channels \
+            --file "$HERE/reports/environment.txt" > "$LOGDIR/reports_conda.log" 2>&1 \
+         && "$env/bin/python" -c "import pptx, docx, reportlab, matplotlib" 2>> "$LOGDIR/reports_conda.log"; then
+        ok "Result documents -> $env"
+    else
+        fail "Result documents (see $LOGDIR/reports_conda.log)"
     fi
 fi
 
@@ -408,7 +476,7 @@ merge() {   # $1 registry file, rest = new lines
 }
 merge "$REG_ALIAS" "${ALIAS_LINES[@]}"
 merge "$REG_STAT" "${SUMMARY[@]}"
-ORDER="miniforge opencourant ccx mystran openfoam paraview freecad gmsh help"
+ORDER="miniforge opencourant ccx mystran openfoam paraview freecad gmsh reports help"
 sorted() { for t in $ORDER; do grep "^$t|" "$1"; done; }
 mapfile -t ALIAS_LINES < <(sorted "$REG_ALIAS")
 mapfile -t SUMMARY < <(sorted "$REG_STAT" | cut -d'|' -f2-)

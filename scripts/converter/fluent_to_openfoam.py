@@ -1,7 +1,7 @@
 """Fluent mesh (or STAR-CCM+ .ccm) -> OpenFOAM case.
 
 Only the mesh can be converted directly; it goes through OpenFOAM's own
-fluentMeshToFoam (or ccmToFoam). Around it the converter writes a complete,
+fluentMeshToFoam (ccmToFoam, star4ToFoam). Around it the converter writes a complete,
 runnable starting case for steady incompressible flow (simpleFoam, k-omega
 SST), with boundary conditions chosen from the patch names: inlet, outlet,
 wall, symmetry. Every assumption (fluid, inlet velocity, units) is listed in
@@ -119,12 +119,21 @@ RAS
 """, source)
 
 
+STAR_CD = (".vrt", ".cel", ".bnd")
+LARGE_MESH_M = 100.0             # a flow domain bigger than this in metres was most likely in mm
+
+
+def _text(path):
+    with open(path, errors="replace") as f:
+        return f.read()
+
+
 def _patches(case):
     """[(name, type)] from constant/polyMesh/boundary."""
     path = os.path.join(case, "constant", "polyMesh", "boundary")
     if not os.path.isfile(path):
         return []
-    text = open(path).read()
+    text = _text(path)
     return re.findall(r"\n\s*([\w.:-]+)\s*\{[^}]*?\btype\s+(\w+);", text)
 
 
@@ -163,10 +172,75 @@ FIELDS = {
 }
 
 
+def _read_list(path):
+    """Items of an ASCII OpenFOAM list file (points, faces): the lines between the outer brackets."""
+    with open(path, errors="replace") as f:
+        text = f.read()
+    start = re.search(r"^\d+\s*\n\(", text, re.M)
+    if not start:
+        return []
+    body = text[start.end():text.rfind(")")]
+    return re.findall(r"\(([^()]*)\)", body)
+
+
+def _mesh_size(case):
+    """Extent of the converted mesh in x, y, z (metres), None if the points cannot be read."""
+    try:
+        points = [[float(v) for v in p.split()] for p in _read_list(os.path.join(case, "constant", "polyMesh", "points"))]
+    except (OSError, ValueError):
+        return None
+    if not points:
+        return None
+    return [max(p[a] for p in points) - min(p[a] for p in points) for a in range(3)]
+
+
+def _flat_patches(case):
+    """(axis, [patch names]) when the mesh is one cell thick (a 2D case): every point lies on one of
+    two planes, and the named patches cover those planes. OpenFOAM needs them as 'empty'."""
+    mesh = os.path.join(case, "constant", "polyMesh")
+    try:
+        points = [[float(v) for v in p.split()] for p in _read_list(os.path.join(mesh, "points"))]
+        faces = [[int(v) for v in f.split()] for f in _read_list(os.path.join(mesh, "faces"))]
+        with open(os.path.join(mesh, "boundary")) as f:
+            boundary = f.read()
+    except (OSError, ValueError):
+        return None, []
+    if not points or not faces:
+        return None, []
+    extent = [max(p[a] for p in points) - min(p[a] for p in points) for a in range(3)]
+    for axis in sorted(range(3), key=lambda a: extent[a]):      # the thin direction first
+        planes = sorted({round(p[axis], 9) for p in points})
+        if len(planes) != 2:
+            continue
+        names = []
+        for name, body in re.findall(r"\n\s*([\w.:-]+)\s*\{([^}]*)\}", boundary):
+            n = re.search(r"nFaces\s+(\d+);", body)
+            s0 = re.search(r"startFace\s+(\d+);", body)
+            if not n or not s0:
+                continue
+            patch = faces[int(s0.group(1)):int(s0.group(1)) + int(n.group(1))]
+            # a face on a plane has all its points at the same coordinate
+            if patch and all(len({round(points[i][axis], 9) for i in f}) == 1 for f in patch):
+                names.append(name)
+        if names:
+            return "xyz"[axis], names
+    return None, []
+
+
+def _make_empty(case, names):
+    path = os.path.join(case, "constant", "polyMesh", "boundary")
+    text = _text(path)
+    for name in names:
+        text = re.sub(r"(\n\s*%s\s*\{[^}]*?\btype\s+)\w+;" % re.escape(name), r"\1empty;", text)
+        text = re.sub(r"(\n\s*%s\s*\{[^}]*?)\s*inGroups[^;]*;" % re.escape(name), r"\1", text)
+    with open(path, "w") as f:
+        f.write(text)
+
+
 def _make_walls(case, names):
     """Set the mesh patch type to wall for patches treated as walls (wall functions need it)."""
     path = os.path.join(case, "constant", "polyMesh", "boundary")
-    text = open(path).read()
+    text = _text(path)
     for name in names:
         text = re.sub(r"(\n\s*%s\s*\{[^}]*?\btype\s+)patch;" % re.escape(name), r"\1wall;", text)
     with open(path, "w") as f:
@@ -193,10 +267,21 @@ def convert(path, out_dir, report, install_dir, check=False):
     _system_files(case, source)
 
     ext = os.path.splitext(path)[1].lower()
-    tools = ["ccmToFoam"] if ext == ".ccm" else ["fluentMeshToFoam", "fluent3DMeshToFoam"]
+    if ext == ".ccm":
+        tools = ["ccmToFoam"]
+    elif ext in STAR_CD:
+        tools = ["star4ToFoam"]            # reads <name>.vrt/.cel/.bnd, coordinates in mm by default
+        missing = [e for e in STAR_CD if not os.path.isfile(os.path.splitext(path)[0] + e)]
+        if missing:
+            report.manual("A STAR-CD mesh needs all three files next to each other; missing: %s."
+                          % ", ".join(os.path.basename(os.path.splitext(path)[0]) + e for e in missing))
+            return
+    else:
+        tools = ["fluentMeshToFoam", "fluent3DMeshToFoam"]
     done = None
     for tool in tools:
-        proc = _openfoam(install_dir, [tool, path], case)
+        target = os.path.splitext(path)[0] if tool == "star4ToFoam" else path
+        proc = _openfoam(install_dir, [tool, target], case)
         with open(os.path.join(case, "log.%s" % tool), "w") as f:
             f.write(proc.stdout)
         if proc.returncode == 0 and os.path.isfile(os.path.join(case, "constant", "polyMesh", "boundary")):
@@ -204,14 +289,24 @@ def convert(path, out_dir, report, install_dir, check=False):
             break
     if not done:
         if ext == ".ccm":
-            report.manual("ccmToFoam could not read the STAR-CCM+ file (it needs OpenFOAM built with ccm support). "
-                          "Export the mesh from STAR-CCM+ as a Fluent case (File > Export, .msh, ASCII) and convert that.")
+            report.manual("ccmToFoam could not read the STAR-CCM+ file: it needs OpenFOAM built with the libccmio "
+                          "library, which Siemens licenses separately and the free OpenFOAM builds leave out. Check "
+                          "File > Export in STAR-CCM+ for a format SolverBridge reads (Fluent .msh, STAR-CD "
+                          ".vrt/.cel/.bnd) and convert that file instead.")
         else:
             report.manual("The Fluent mesh could not be read (see log.fluentMeshToFoam). Export it as an ASCII .msh "
                           "file from Fluent or the mesher and convert again.")
         return
     report.converted("Mesh converted with OpenFOAM %s (log.%s)." % (done, done))
+    if done == "star4ToFoam":
+        report.approximated("STAR-CD coordinates were read as millimetres and scaled to metres (star4ToFoam "
+                            "default); the mesh size below shows the result.")
 
+    axis, flat = _flat_patches(case)
+    if flat:
+        _make_empty(case, flat)
+        report.converted("The mesh is one cell thick in %s (a 2D case): %s set to empty, as OpenFOAM needs for "
+                         "2D flow." % (axis, ", ".join(flat)))
     patches = _patches(case)
     roles = {}
     for name, ptype in patches:
@@ -230,8 +325,12 @@ def convert(path, out_dir, report, install_dir, check=False):
     report.approximated("Starting setup, change it to your case: steady incompressible flow (simpleFoam), "
                         "k-omega SST turbulence, air (nu = %s m2/s), inlet speed %s m/s normal to the inlet, "
                         "outlet at p = 0, 1000 iterations." % (NU, INLET_SPEED))
-    report.approximated("Units: OpenFOAM works in metres. If the mesh was in mm, scale it once: "
-                        "openfoam transformPoints -scale 0.001")
+    size = _mesh_size(case)
+    if size:
+        hint = ("; that looks like millimetres read as metres, scale it once: openfoam transformPoints -scale 0.001"
+                if max(size) > LARGE_MESH_M else ". If that is not the real size, scale it with openfoam "
+                "transformPoints -scale <factor>")
+        report.approximated("Mesh size %s m (OpenFOAM works in metres)%s." % (" x ".join("%.4g" % v for v in size), hint))
     report.info("Boundary conditions, physics and solver settings of the original Fluent or STAR-CCM+ case are "
                 "not part of the mesh file and are not converted.")
     report.info("Files: 0/ (U, p, k, omega, nut), constant/ (mesh, fluid, turbulence), system/ (solver settings).")

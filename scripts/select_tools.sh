@@ -18,6 +18,7 @@ APP_NAME="solverbridge"
 APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_NAME"
 DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_NAME.desktop"
 LAUNCHER="$HOME/.local/bin/$APP_NAME"
+SYMBOLIC_ICON="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/symbolic/apps/$APP_NAME-symbolic.svg"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP_NAME"
 LOCATIONS_FILE="$CONFIG_DIR/locations"       # every folder this setup has used
 MARKER=".created_by_solverbridge"      # uninstall only deletes folders that carry it
@@ -43,7 +44,8 @@ resolve_tools() {
             echo "Unknown track or tool: $a" >&2; list_choices >&2; return 1
         fi
     done
-    [[ " $picked " =~ \ (ccx|mystran|openfoam)\  ]] && picked+=" miniforge"
+    # (gmsh: conda-forge supplies libGLU where the system lacks it)
+    [[ " $picked " =~ \ (ccx|mystran|openfoam|reports|gmsh)\  ]] && picked+=" miniforge"
     # OpenCourant needs libquadmath; conda provides it where the system lacks it
     if [[ " $picked " == *" opencourant "* ]] && ! ldconfig -p 2>/dev/null | grep -q libquadmath.so.0; then
         picked+=" miniforge"

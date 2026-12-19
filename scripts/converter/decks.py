@@ -52,7 +52,12 @@ def read_keyword_deck(path, style, report=None, _seen=None):
     while i < len(raw):
         line = raw[i].rstrip()
         i += 1
-        if not line.strip() or line.startswith(comment):
+        if line.startswith(comment):
+            continue
+        if not line.strip():
+            # LS-DYNA: a blank line inside a block is a card with default values
+            if style == "lsdyna" and current is not None:
+                current.lines.append("")
             continue
         if line.startswith("*"):
             head = line[1:].split(",")[0].strip()
@@ -147,6 +152,10 @@ def _split_line(line, after_large=False):
     return name, fields, large
 
 
+# executive control statements (everything else before BEGIN BULK is case control)
+EXECUTIVE = re.compile(r"^(SOL|TIME|ID|DIAG|APP|CEND|NASTRAN|INIT|ASSIGN|RESTART|GEOMCHECK|ECHOON|ECHOOFF)\b")
+
+
 def read_nastran(path):
     """Return (executive_lines, case_lines, cards). Follows INCLUDE statements."""
     executive, case, bulk_lines = [], [], []
@@ -175,6 +184,13 @@ def read_nastran(path):
                 stack.append(lines_of(inc))
             continue
         if section == "exec":
+            if upper.startswith("BEGIN BULK") or upper.startswith("BEGIN  BULK"):
+                # BEGIN BULK without CEND (pre-processors write case control such as SET
+                # this way): split what came before into executive and case control
+                case = [l for l in executive if not EXECUTIVE.match(l.upper())]
+                executive = [l for l in executive if EXECUTIVE.match(l.upper())]
+                bulk_lines, section = [], "bulk"
+                continue
             executive.append(stripped)
             bulk_lines.append((n, line))          # used if the file turns out to be bulk data only
             if upper.startswith("CEND"):
@@ -190,7 +206,7 @@ def read_nastran(path):
                 break
             bulk_lines.append((n, line))
     if section == "exec":
-        # no CEND: a pure bulk data file (no executive / case control)
+        # no CEND and no BEGIN BULK: a pure bulk data file (no executive / case control)
         executive = []
 
     cards, last_large = [], False

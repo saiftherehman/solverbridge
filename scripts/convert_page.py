@@ -25,11 +25,13 @@ SUPPORTED = [
 
 class ConvertPage(Gtk.Box):
 
-    def __init__(self, install_dir_getter):
+    def __init__(self, install_dir_getter, show_run):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=20)
         self.install_dir = install_dir_getter
+        self.show_run = show_run                # callback(folder): run the converted model
         self.proc = None
         self.out_dir = None
+        self.model_path = None
 
         title = Gtk.Label(label="Convert a model to a free solver", xalign=0)
         title.get_style_context().add_class("big")
@@ -64,9 +66,13 @@ class ConvertPage(Gtk.Box):
         self.folder_button = Gtk.Button(label="Open result folder")
         self.folder_button.set_sensitive(False)
         self.folder_button.connect("clicked", self.on_open_folder)
+        self.run_button = Gtk.Button(label="Run the converted model")
+        self.run_button.set_sensitive(False)
+        self.run_button.connect("clicked", lambda *_: self.show_run(self.out_dir))
         self.status = Gtk.Label(xalign=0)
         bar.pack_start(self.convert_button, False, False, 0)
         bar.pack_start(self.folder_button, False, False, 0)
+        bar.pack_start(self.run_button, False, False, 0)
         bar.pack_start(self.status, True, True, 8)
         self.pack_start(bar, False, False, 0)
 
@@ -88,8 +94,16 @@ class ConvertPage(Gtk.Box):
                       "and PAM-CRASH, CalculiX or MYSTRAN for Abaqus and Nastran, OpenFOAM for Fluent."]
         self.report_view.get_buffer().set_text("\n".join(lines))
 
+    def set_model(self, path):
+        """Pre-select a model (the Run page sends models that need converting)."""
+        self.file_button.set_filename(path)
+        self.select(path)
+
     def on_file_set(self, _button):
-        path = self.file_button.get_filename()
+        self.select(self.file_button.get_filename())
+
+    def select(self, path):
+        self.model_path = path
         self.target_combo.remove_all()
         self.convert_button.set_sensitive(False)
         try:
@@ -108,7 +122,7 @@ class ConvertPage(Gtk.Box):
         self.convert_button.set_sensitive(True)
 
     def on_convert(self, _button):
-        path = self.file_button.get_filename()
+        path = self.model_path
         args = ["python3", CONVERTER, path, "--to", self.target_combo.get_active_id()]
         if self.check_box.get_active():
             args.append("--check")
@@ -116,6 +130,7 @@ class ConvertPage(Gtk.Box):
         self.report_view.get_buffer().set_text("")
         self.convert_button.set_sensitive(False)
         self.folder_button.set_sensitive(False)
+        self.run_button.set_sensitive(False)
         self.status.set_text("Converting ...")
         self.out_dir = None
         self.proc = subprocess.Popen(args, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -142,6 +157,7 @@ class ConvertPage(Gtk.Box):
         if returncode == 0 and self.out_dir:
             self.status.set_text("Done. The report is also saved as REPORT.txt in the result folder.")
             self.folder_button.set_sensitive(True)
+            self.run_button.set_sensitive(True)
         else:
             self.status.set_text("The conversion stopped with an error, see the text above.")
         return False
