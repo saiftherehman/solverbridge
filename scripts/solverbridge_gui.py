@@ -43,6 +43,7 @@ REMOVE_SCRIPT = os.path.join(HERE, "remove_tools.sh")
 INTRO_GUIDE = os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")
 LOGO = os.path.join(ROOT, "assets", "logo.svg")
 POLL_MS = 500                    # how often download sizes are refreshed
+APP_ID = "io.github.saiftherehman.SolverBridge"   # same as APP_ID in select_tools.sh (menu entry name)
 
 # Miniforge is not in tracks.conf: the scripts add it when a tool needs it
 HELPER_TOOLS = {"miniforge": ("Miniforge", "conda package manager, needed by the chosen tools")}
@@ -666,7 +667,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
 class InstallerApp(Gtk.Application):
 
     def __init__(self):
-        Gtk.Application.__init__(self, application_id="local.solverbridge")
+        Gtk.Application.__init__(self, application_id=APP_ID)
 
     def do_activate(self):
         provider = Gtk.CssProvider()
@@ -680,4 +681,5 @@ class InstallerApp(Gtk.Application):
 
 
 if __name__ == "__main__":
+    GLib.set_prgname(APP_ID)          # X11 window class, so the overview finds the menu entry there too
     sys.exit(InstallerApp().run(sys.argv[:1]))

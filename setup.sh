@@ -45,12 +45,14 @@ if [ "$ROOT" != "$APP_DIR" ]; then
 [Desktop Entry]
 Type=Application
 Name=SolverBridge
-Comment=Install free FE and CFD tools by learning track
+Comment=Install free FE and CFD tools, convert models, run simulations
 Exec=$APP_DIR/setup.sh
 Icon=$APP_DIR/assets/logo.svg
 Terminal=false
 Categories=Education;Science;Engineering;
+StartupWMClass=$APP_ID
 DESKTOP
+    rm -f "$OLD_DESKTOP_FILE"
     ln -sf "$APP_DIR/setup.sh" "$LAUNCHER"
     mkdir -p "$(dirname "$SYMBOLIC_ICON")" && cp "$APP_DIR/assets/$APP_NAME-symbolic.svg" "$SYMBOLIC_ICON"
     command -v update-desktop-database >/dev/null && update-desktop-database "$(dirname "$DESKTOP_FILE")" 2>/dev/null

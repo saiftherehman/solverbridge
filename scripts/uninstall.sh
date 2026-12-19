@@ -76,7 +76,7 @@ if [ -z "$KEEP_TOOLS" ]; then
     fi
 fi
 
-rm -f "$DESKTOP_FILE" && echo "removed  menu entry"
+rm -f "$DESKTOP_FILE" "$OLD_DESKTOP_FILE" && echo "removed  menu entry"
 rm -f "$SYMBOLIC_ICON"
 [ -L "$LAUNCHER" ] && rm -f "$LAUNCHER" && echo "removed  command $LAUNCHER"
 rm -rf "$CONFIG_DIR"

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 (2026-12-19)
+
+Fixed
+- The window showed a generic icon in the GNOME overview: the window, the
+  menu entry and its file name now share one id
+  (`io.github.saiftherehman.SolverBridge`). Running `./setup.sh` again
+  replaces the old menu entry.
+
+Changed
+- Run a simulation: the page says which model files each solver takes, and
+  the folder button is now "Choose a folder" (OpenFOAM models are folders).
+- A one-colour icon (`assets/solverbridge-symbolic.svg`) is installed with the
+  app.
+
 ## 0.3.0 (2026-12-19)
 
 Tested with real models: the CCSA vehicle models (Toyota Yaris, Camry, Dodge
