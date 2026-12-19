@@ -33,7 +33,8 @@ except (ImportError, ValueError):
 HERE = os.path.dirname(os.path.realpath(__file__))      # scripts/
 sys.path.insert(0, HERE)
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
-from run_page import RunPage                              # noqa: E402
+from run_page import RunPage                              # noqa: E402  (also puts runner/ on the path)
+from tool_status import installed_tools, tool_status     # noqa: E402
 ROOT = os.path.dirname(HERE)                              # project folder
 TRACKS_FILE = os.path.join(ROOT, "tracks.conf")
 DOWNLOAD_SCRIPT = os.path.join(HERE, "download_free_solvers.sh")
@@ -264,8 +265,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
             info.get_style_context().add_class("dim-label")
             grid.attach(check, 0, i, 1, 1)
             grid.attach(info, 1, i, 1, 1)
-            installed = Gtk.Label(xalign=0, width_chars=9)
-            installed.get_style_context().add_class("state-ok")
+            installed = Gtk.Label(xalign=0, width_chars=11)
             grid.attach(installed, 2, i, 1, 1)
             remove = Gtk.Button(label="Remove", relief=Gtk.ReliefStyle.NONE, no_show_all=True)
             remove.connect("clicked", self.on_remove_tool, tool_id)
@@ -277,6 +277,9 @@ class InstallerWindow(Gtk.ApplicationWindow):
         note = Gtk.Label(label="Miniforge (conda) is added automatically when a chosen tool needs it.", xalign=0)
         note.get_style_context().add_class("dim-label")
         right.pack_start(note, False, False, 4)
+        self.outside_note = Gtk.Label(xalign=0, wrap=True, no_show_all=True)
+        self.outside_note.get_style_context().add_class("dim-label")
+        right.pack_start(self.outside_note, False, False, 0)
 
         right.pack_start(self.section_label("Folders"), False, False, 0)
         folders = Gtk.Grid(column_spacing=8, row_spacing=6)
@@ -343,15 +346,34 @@ class InstallerWindow(Gtk.ApplicationWindow):
             check.set_active(tool_id in track["tools"])
 
     def update_installed(self):
-        """Mark the tools that the install folder already has (from the installer's status file)."""
-        done = set()
-        registry = os.path.join(self.install_entry.get_text().strip(), ".status_registry")
-        if os.path.isfile(registry):
-            with open(registry) as f:
-                done = {line.split("|")[0] for line in f if "|OK" in line}
+        """Mark each tool: installed here, found elsewhere on this computer, or found but not starting."""
+        install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
+        done = installed_tools(install_dir)
+        outside = []
         for tool_id, label in self.installed_labels.items():
-            label.set_text("installed" if tool_id in done else "")
-            self.remove_buttons[tool_id].set_visible(tool_id in done)
+            status = tool_status(tool_id, install_dir, done)
+            text, css, tip = {
+                "installed": ("installed", "state-ok", "Installed by SolverBridge in %s" % install_dir),
+                "elsewhere": ("elsewhere", "dim-label", "Found at %s, installed outside SolverBridge. The Run page "
+                              "uses it; install it here to keep all tools in one place." % status.path),
+                "broken": ("won't start", "state-fail", "Found at %s, but it cannot start: missing %s. Install it "
+                           "here to get a working copy." % (status.path, ", ".join(status.missing))),
+                "missing": ("", "dim-label", None)}[status.state]
+            label.set_text(text)
+            label.set_tooltip_text(tip)
+            ctx = label.get_style_context()
+            for c in ("state-ok", "state-fail", "dim-label"):
+                ctx.remove_class(c)
+            ctx.add_class(css)
+            self.remove_buttons[tool_id].set_visible(status.state == "installed")
+            if status.state in ("elsewhere", "broken"):
+                outside.append(os.path.dirname(os.path.dirname(status.path)))      # .../bin/ccx -> ...
+        self.outside_note.set_visible(bool(outside))
+        if outside:
+            self.outside_note.set_text(
+                "Tools marked elsewhere or won't start were found in %s, outside the install folder below. "
+                "Hover over them for details. Install them here to manage them with SolverBridge."
+                % ", ".join(sorted(set(p.replace(os.path.expanduser("~"), "~") for p in outside))[:3]))
 
     def selected_tools(self):
         return [t for t, check in self.tool_checks.items() if check.get_active()]
