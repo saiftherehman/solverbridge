@@ -55,7 +55,6 @@ class ToolStatus(unittest.TestCase):
 
     def test_missing_and_scripts_have_no_library_check(self):
         self.assertEqual(tool_status.tool_status("openfoam", self.install).state, "missing")
-        self.assertEqual(tool_status.tool_status("reports", self.install).state, "missing")
         self.assertEqual(tool_status.missing_libraries(self.command(self.other, "mystran")), [])
 
     def test_real_program_has_its_libraries(self):

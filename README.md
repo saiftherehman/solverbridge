@@ -31,7 +31,8 @@ results, for one run or as a comparison of up to four variants.
 
 Every track also ticks **Result documents** (the libraries for the slide
 deck, PDF and Word report, about 550 MB). Untick it if you don't need
-documents.
+documents, or if your system's Python already has them (the Install page
+shows them as *elsewhere* or *partly here*).
 
 Each track comes with a five-step learning path, shown in the window and in
 `docs/SolverBridge_Introduction.html`.
@@ -167,8 +168,14 @@ When a run ends, the page asks whether to make documents (also under **Make
 documents**). Pick any of a slide deck (`.pptx`), a PDF report, a Word report (`.docx`) and CSV files. An own
 slide template (`.pptx` or `.potx`) and name, email, company and project
 are optional; without them the documents are made without those fields.
-When the Result documents tool is missing, SolverBridge offers to install it
-and then makes the documents on its own.
+The documents need a few Python libraries: python-pptx (deck), reportlab
+(PDF), python-docx (Word), Pillow, and matplotlib for the plots. SolverBridge
+uses them wherever they already are, in its Result documents tool or in the
+system's Python, and the dialog shows what each document type still needs.
+When something is missing it offers to install the Result documents tool
+(and then makes the documents on its own) or to make what is possible now.
+Microsoft Office is not needed; LibreOffice opens the deck and the Word
+report.
 
 **Compare variants ...** on the Run page sets up a comparison of 2 to 4
 variants in one go. Each variant is one of:

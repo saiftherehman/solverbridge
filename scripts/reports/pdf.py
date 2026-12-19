@@ -12,7 +12,7 @@ from reportlab.platypus import (Image, KeepTogether, ListFlowable, ListItem, Par
                                 Spacer, Table, TableStyle)
 from xml.sax.saxutils import escape
 
-from deck import author_lines
+from collect import author_lines
 
 ACCENT = colors.HexColor("#1f5fa8")
 GREY = colors.HexColor("#666666")

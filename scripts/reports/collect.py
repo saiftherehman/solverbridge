@@ -13,8 +13,12 @@ import os
 import re
 
 import pictures
-import plots
 from extract import extract
+
+try:
+    import plots                 # matplotlib; without it the documents are made without plots
+except ImportError:
+    plots = None
 
 TABLE_ROWS = 12                  # longer tables are cut in the documents (the CSV has all rows)
 STATUS = {"finished": "finished normally", "problems": "finished, with warnings",
@@ -44,10 +48,24 @@ class Content:
         self.sections.append(Section(*args, **kwargs))
 
 
+def author_lines(author):
+    parts = [author.get("name"), author.get("email"), author.get("company")]
+    lines = [" | ".join(p for p in parts if p)] if any(parts) else []
+    if author.get("project"):
+        lines.append("Project: " + author["project"])
+    return lines
+
+
 def fmt(value):
     if isinstance(value, float):
         return "%.4g" % value
     return str(value)
+
+
+def no_plots(content, wanted):
+    if wanted and plots is None:
+        content.notes.append("Plots left out: the matplotlib library is missing. Install the Result documents "
+                             "tool (Install tools page) to get them.")
 
 
 def cut(header, rows):
@@ -98,12 +116,13 @@ def collect(run, out_dir, author, install_dir):
         content.add("Key results", table=[["Result", "Value"]] + [[k, fmt(v)] for k, v in data.key])
     for table in data.tables:
         content.add(table.heading, text=table.text, table=cut(table.header, table.rows))
-    for cid, c in data.curves.items():
+    for cid, c in data.curves.items() if plots else ():
         png = plots.lines(os.path.join(img_dir, cid + ".png"), c.series, c.xlabel, c.ylabel, log=c.log)
         content.add(c.title, image=png, caption=c.caption)
-    for bid, b in data.bars.items():
+    for bid, b in data.bars.items() if plots else ():
         png = plots.bars(os.path.join(img_dir, bid + ".png"), b.items, b.ylabel)
         content.add(b.title, image=png, caption=b.caption)
+    no_plots(content, data.curves or data.bars)
 
     views = [dict(p.spec, out=os.path.join(img_dir, p.slot + ".png")) for p in data.pictures]
     made = pictures.render(views, install_dir, img_dir, content.notes)
@@ -161,14 +180,15 @@ def compare(runs, labels, out_dir, author, install_dir):
         write_csv(content, csv_dir, "key_results.csv", header, key_rows)
 
     # line plots: one plot per curve name, one line per variant
-    for cid in [c for c in data[0].curves if all(c in d.curves for d in data)]:
+    no_plots(content, data[0].curves or data[0].bars)
+    for cid in [c for c in data[0].curves if all(c in d.curves for d in data)] if plots else ():
         first = data[0].curves[cid]
         for name in [n for n in first.series if all(n in d.curves[cid].series for d in data)]:
             series = {l: d.curves[cid].series[name] for l, d in zip(labels, data)}
             png = plots.lines(os.path.join(img_dir, "%s_%s.png" % (cid, slug(name))), series,
                               first.xlabel, first.ylabel, log=first.log)
             content.add(name if len(first.series) > 1 else first.title, image=png, caption=first.caption)
-    for bid in [b for b in data[0].bars if all(b in d.bars for d in data)]:
+    for bid in [b for b in data[0].bars if all(b in d.bars for d in data)] if plots else ():
         groups = {l: dict(d.bars[bid].items) for l, d in zip(labels, data)}
         png = plots.grouped_bars(os.path.join(img_dir, bid + ".png"), groups, data[0].bars[bid].ylabel)
         content.add(data[0].bars[bid].title, image=png, caption=data[0].bars[bid].caption)

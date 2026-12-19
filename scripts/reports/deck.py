@@ -11,6 +11,8 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.util import Emu, Inches, Pt
 
+from collect import author_lines
+
 ACCENT = RGBColor(0x1F, 0x5F, 0xA8)
 DARK = RGBColor(0x22, 0x22, 0x22)
 GREY = RGBColor(0x66, 0x66, 0x66)
@@ -74,14 +76,6 @@ def text_box(slide, left, top, width, height, lines, size=14, color=DARK, bold=F
         para.font.color.rgb = color
         para.font.bold = bold
     return box
-
-
-def author_lines(author):
-    parts = [author.get("name"), author.get("email"), author.get("company")]
-    lines = [" | ".join(p for p in parts if p)] if any(parts) else []
-    if author.get("project"):
-        lines.append("Project: " + author["project"])
-    return lines
 
 
 def title_slide(prs, layout, content, templated):

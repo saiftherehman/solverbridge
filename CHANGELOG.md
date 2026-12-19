@@ -3,6 +3,12 @@
 ## 0.4.0 (2026-12-19)
 
 Added
+- Documents use the libraries the computer already has: the Result documents
+  tool or the system's Python, whichever can make more. The dialog shows what
+  each document type still needs; on Make, SolverBridge offers to install the
+  tool or to make what is possible now. Without matplotlib the documents are
+  made without plots and say so. The Install page shows Result documents as
+  elsewhere or partly here.
 - Run page: **Compare variants ...** sets up a comparison of 2 to 4 variants
   in one window. A variant can be existing results (a model with its results
   next to it, or a `<name>_results` folder; nothing is run again, also for

@@ -7,7 +7,7 @@ from docx import Document
 from docx.enum.text import WD_BREAK
 from docx.shared import Inches, Pt, RGBColor
 
-from deck import author_lines
+from collect import author_lines
 
 GREY = RGBColor(0x66, 0x66, 0x66)
 IMAGE_WIDTH = Inches(6.3)
