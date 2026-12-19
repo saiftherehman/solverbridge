@@ -2,6 +2,31 @@
 
 ## 0.4.0 (2026-12-19)
 
+Fixed
+- After installing the Result documents tool, the documents that waited for it
+  were only made when the install was started from the documents question,
+  and the app kept saying the libraries were missing until it was restarted
+  (it remembered an earlier check). The libraries are now checked fresh each
+  time, and any finished installation that brings them makes the waiting
+  documents and returns to the Run page.
+
+Changed
+- Installing skips tools that are already on the computer and work (in the
+  window after one question listing what is skipped and what is installed,
+  in the terminal with a SKIPPED line; `--reinstall` installs anyway). Tools
+  that won't start, are only partly there, or are the older OpenRadioss are
+  installed.
+- OpenCourant is preferred wherever it is found; OpenRadioss is used only
+  when there is no OpenCourant, and the Run page says so. The Install page
+  marks OpenRadioss as "older here".
+
+Fixed
+- Started from the applications menu, the app did not find solvers from an
+  older setup (it gets no PATH from ~/.bashrc), so the Run page asked to
+  install OpenCourant although OpenRadioss was there. Solvers are now also
+  looked up in older setups: folders recorded by earlier installs, the alias
+  files the shell start files load, and the usual install folders.
+
 Added
 - Documents use the libraries the computer already has: the Result documents
   tool or the system's Python, whichever can make more. The dialog shows what

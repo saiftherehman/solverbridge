@@ -28,9 +28,24 @@ class Libraries(unittest.TestCase):
         self.assertEqual(libs.missing(), ["python-pptx", "reportlab", "matplotlib"])
 
     def test_probe_finds_what_this_python_has(self):
-        doc_libs._cache.clear()
         present = doc_libs.probe(sys.executable)
         self.assertTrue(present <= set(doc_libs.LIBRARIES))
+
+    def test_probe_sees_an_environment_filling_up(self):
+        """An environment being installed changes while the app runs; nothing may be remembered."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        listing = os.path.join(folder, "present.txt")
+        fake = os.path.join(folder, "python")
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\ncat '%s'\n" % listing)
+        os.chmod(fake, 0o755)
+        with open(listing, "w") as f:
+            f.write("docx")
+        self.assertEqual(doc_libs.probe(fake), {"docx"})
+        with open(listing, "w") as f:
+            f.write("docx pptx reportlab matplotlib PIL")
+        self.assertEqual(doc_libs.probe(fake), set(doc_libs.LIBRARIES))
 
     def test_install_page_reports_partial_libraries(self):
         old = doc_libs.best_python

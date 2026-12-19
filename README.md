@@ -53,8 +53,10 @@ The window has three pages, switched at the top:
 
 1. **Install tools:** pick a learning track (or single tools), press
    **Download and install** and follow the progress per tool. Tools already
-   on the computer from another setup are marked *elsewhere* (or *won't
-   start* when their libraries are missing). When it is
+   on the computer are marked *elsewhere* (or *won't start* when their
+   libraries are missing, *older here* for OpenRadioss, the older name of
+   OpenCourant) and are skipped when installing; you are asked once, with
+   the option to install SolverBridge's own copy anyway. When it is
    finished, open a new terminal and type `sb_help` to see the installed
    commands. **Remove** next to a tool removes it again; **Uninstall**
    (bottom left) removes everything.
@@ -78,7 +80,8 @@ The window has three pages, switched at the top:
 The same in the terminal:
 
 ```bash
-solverbridge crash                    # download and install one track (design, nvh, crash, cfd, all)
+solverbridge crash                    # install one track (design, nvh, crash, cfd, all), skipping tools already here
+solverbridge crash --reinstall        # the same, installing SolverBridge's own copy of every tool
 solverbridge --list                   # show all tracks and tools
 solverbridge --convert model.k --check            # convert a model for a free solver
 solverbridge --documents model_results/run.json   # documents of a finished run
@@ -139,7 +142,13 @@ The **Run a simulation** page picks the free solver from the file:
 | Nastran `.bdf`, `.dat`, `.nas` | MYSTRAN |
 | OpenFOAM case folder (with `system/controlDict`) | OpenFOAM |
 
-If that solver is not installed, the page says so and offers to install it.
+Solvers are found automatically wherever they already are: SolverBridge's
+install folder, PATH, and older setups on the computer (folders recorded by
+earlier installs, and the alias files `~/.bashrc` loads), also when the app
+is started from the applications menu, which does not get a terminal's PATH.
+Only if a solver is nowhere does the page say so and offer to install it.
+OpenCourant is preferred wherever it is; OpenRadioss, its older name, is used
+only when there is no OpenCourant, and the page says so.
 PAM-CRASH, Fluent, STAR-CCM+ and Abaqus decks with Parts have to be
 converted first; the page sends you to **Convert a model**, and after a
 conversion **Run the converted model** brings you back.

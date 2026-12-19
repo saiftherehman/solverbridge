@@ -8,6 +8,7 @@ shows that problem instead of starting anything.
 No GTK here, so the logic can be tested on its own (tests/test_runner.py).
 """
 
+import glob
 import os
 import re
 import shutil
@@ -64,17 +65,79 @@ class Plan:
         return self.problem is None
 
 
+# where tools may already be set up: SolverBridge's default folder, the folder of the setup
+# scripts before SolverBridge, and the shell start files that load their alias files
+KNOWN_SETUPS = ("~/solverbridge", "~/free_solvers")
+SHELL_START_FILES = ("~/.bashrc", "~/.bash_profile", "~/.profile", "~/.zshrc")
+_setups = None
+
+
+def other_setups(refresh=False):
+    """(bin folders, {command: path}) of tool setups on this computer, found without PATH.
+
+    Programs started from the desktop menu do not get the PATH a terminal builds from
+    ~/.bashrc, so the folders and aliases that file loads are read here directly."""
+    global _setups
+    if _setups is not None and not refresh:
+        return _setups
+    home = os.path.expanduser("~")
+    folders = [os.path.expanduser(f) for f in KNOWN_SETUPS]
+    config = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "solverbridge")
+    try:
+        with open(os.path.join(config, "locations")) as f:
+            folders += [line.split("|", 1)[1].strip() for line in f if line.startswith("install|")]
+    except OSError:
+        pass
+    alias_files = []
+    for start in SHELL_START_FILES:
+        try:
+            with open(os.path.expanduser(start), errors="replace") as f:
+                alias_files += re.findall(r"source\s+[\"']?([^\"'\s]+_aliases\.sh)", f.read())
+        except OSError:
+            pass
+    for folder in folders:
+        alias_files += glob.glob(os.path.join(glob.escape(folder), "*_aliases.sh"))
+    bins, commands = [], {}
+    for alias_file in dict.fromkeys(alias_files):
+        try:
+            with open(alias_file, errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        folders.append(os.path.dirname(alias_file))
+        for name, target in re.findall(r"^alias ([\w.-]+)='([^' ]+)'$", text, re.M):
+            if os.access(target, os.X_OK) and not os.path.isdir(target):
+                commands.setdefault(name, target)
+        bins += [b for b in re.findall(r'^export PATH="([^":$]+)', text, re.M)]
+    bins += [os.path.join(f, "bin") for f in folders]
+    _setups = ([b for b in dict.fromkeys(bins) if os.path.isdir(b)], commands)
+    return _setups
+
+
 def find_command(names, install_dir):
-    """Path of the first command found in <install_dir>/bin, then on PATH."""
+    """Path of the first of names found anywhere: names are in order of preference (OpenCourant
+    before its older name OpenRadioss), and each is looked for in <install_dir>/bin, on PATH and
+    in other setups on this computer before the next name is tried."""
+    bins, commands = other_setups()
     for name in names:
         path = os.path.join(install_dir, "bin", name)
         if os.access(path, os.X_OK):
             return path
-    for name in names:
         path = shutil.which(name)
         if path:
             return path
+        if name in commands:
+            return commands[name]
+        for folder in bins:
+            path = os.path.join(folder, name)
+            if os.access(path, os.X_OK) and not os.path.isdir(path):
+                return path
     return None
+
+
+def older_name(command):
+    """True when the command found is OpenRadioss, the older name of OpenCourant."""
+    return bool(command) and os.path.basename(command).startswith("openradioss")
 
 
 def openfoam_case(path):

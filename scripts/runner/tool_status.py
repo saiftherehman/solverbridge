@@ -13,7 +13,9 @@ import os
 import shutil
 import subprocess
 
-from solvers import find_command
+import sys
+
+from solvers import find_command, older_name
 
 # tool id (tracks.conf) -> commands that show it is there
 TOOL_COMMANDS = {
@@ -30,7 +32,7 @@ LDD_TIMEOUT = 5                  # seconds
 
 class Status:
     def __init__(self, state, path=None, missing=()):
-        self.state = state            # "installed", "elsewhere", "partial", "broken" or "missing"
+        self.state = state            # "installed", "elsewhere", "older", "partial", "broken" or "missing"
         self.path = path              # the command found, for elsewhere and broken
         self.missing = list(missing)  # libraries a broken program cannot find
 
@@ -80,4 +82,32 @@ def tool_status(tool_id, install_dir, installed=None):
     if not path:
         return Status("missing")
     missing = missing_libraries(path)
-    return Status("broken" if missing else "elsewhere", path, missing)
+    if missing:
+        return Status("broken", path, missing)
+    return Status("older" if older_name(path) else "elsewhere", path)
+
+
+def present(status):
+    """Working and current: no need to install it again."""
+    return status.state in ("installed", "elsewhere")
+
+
+def main(argv):
+    """tool_status.py <install folder> <tool>... : prints the tools that still need installing, one
+    line each, and says on stderr which ones are skipped (used by setup.sh in the terminal)."""
+    install_dir, tools = argv[0], argv[1:]
+    installed = installed_tools(install_dir)
+    for tool in tools:
+        if tool == "miniforge":
+            continue                  # the scripts add it again when a tool still to install needs it
+        status = tool_status(tool, install_dir, installed)
+        if present(status):
+            where = "installed by SolverBridge" if status.state == "installed" else status.path
+            print("SKIPPED  %s, already on this computer (%s). Use --reinstall to install it anyway."
+                  % (tool, where), file=sys.stderr)
+        else:
+            print(tool)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

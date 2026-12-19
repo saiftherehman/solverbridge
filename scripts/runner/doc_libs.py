@@ -17,7 +17,6 @@ LIBRARIES = {"pptx": "python-pptx", "docx": "python-docx", "reportlab": "reportl
 # document type -> libraries it needs; plots (matplotlib) are optional for all of them
 NEEDS = {"pptx": ("pptx", "PIL"), "pdf": ("reportlab", "PIL"), "docx": ("docx",), "csv": ()}
 PROBE_TIMEOUT = 20               # seconds; importing matplotlib the first time can be slow
-_cache = {}
 
 
 class Libraries:
@@ -52,23 +51,19 @@ def candidates(install_dir):
 
 
 def probe(python):
-    """Import names (of LIBRARIES) this interpreter has; cached per interpreter."""
-    if python not in _cache:
-        code = ("import importlib.util as u; print(' '.join(m for m in %r if u.find_spec(m)))"
-                % (list(LIBRARIES),))
-        try:
-            out = subprocess.run([python, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 universal_newlines=True, timeout=PROBE_TIMEOUT).stdout
-            _cache[python] = set(out.split())
-        except (OSError, subprocess.SubprocessError):
-            _cache[python] = set()
-    return _cache[python]
+    """Import names (of LIBRARIES) this interpreter has. Checked fresh each time (well under a
+    second): an environment that is being installed changes while the app runs."""
+    code = "import importlib.util as u; print(' '.join(m for m in %r if u.find_spec(m)))" % (list(LIBRARIES),)
+    try:
+        out = subprocess.run([python, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             universal_newlines=True, timeout=PROBE_TIMEOUT).stdout
+        return set(out.split())
+    except (OSError, subprocess.SubprocessError):
+        return set()
 
 
-def best_python(install_dir, refresh=False):
+def best_python(install_dir):
     """Libraries of the interpreter that can make the most document types (the tool's own on a tie)."""
-    if refresh:
-        _cache.clear()
     best = Libraries(None, ())
     for python in candidates(install_dir):
         libs = Libraries(python, probe(python))
