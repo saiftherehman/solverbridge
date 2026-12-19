@@ -371,6 +371,9 @@ class InstallerWindow(Gtk.ApplicationWindow):
                               "uses it; install it here to keep all tools in one place." % status.path),
                 "broken": ("won't start", "state-fail", "Found at %s, but it cannot start: missing %s. Install it "
                            "here to get a working copy." % (status.path, ", ".join(status.missing))),
+                "partial": ("partly here", "dim-label", "Some of its libraries are in %s; missing: %s. Documents "
+                            "that need only what is there can be made now; install it here for all of them."
+                            % (status.path, ", ".join(status.missing))),
                 "missing": ("", "dim-label", None)}[status.state]
             label.set_text(text)
             label.set_tooltip_text(tip)
@@ -379,7 +382,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 ctx.remove_class(c)
             ctx.add_class(css)
             self.remove_buttons[tool_id].set_visible(status.state == "installed")
-            if status.state in ("elsewhere", "broken"):
+            if status.state in ("elsewhere", "broken") and tool_id != "reports":
                 outside.append(os.path.dirname(os.path.dirname(status.path)))      # .../bin/ccx -> ...
         self.outside_note.set_visible(bool(outside))
         if outside:

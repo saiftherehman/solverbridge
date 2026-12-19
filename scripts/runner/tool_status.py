@@ -4,7 +4,9 @@ A tool counts as installed when SolverBridge's own status file says so. Tools
 installed some other way (an older setup, the distribution's packages) are
 found through their commands on PATH and shown as "elsewhere", so the
 Install page agrees with the Run page, which uses them too. A found program
-whose libraries are missing is reported as not starting.
+whose libraries are missing is reported as not starting. For Result documents
+the Python libraries are checked instead: all there (elsewhere), some (partial)
+or none.
 """
 
 import os
@@ -28,7 +30,7 @@ LDD_TIMEOUT = 5                  # seconds
 
 class Status:
     def __init__(self, state, path=None, missing=()):
-        self.state = state            # "installed", "elsewhere", "broken" or "missing"
+        self.state = state            # "installed", "elsewhere", "partial", "broken" or "missing"
         self.path = path              # the command found, for elsewhere and broken
         self.missing = list(missing)  # libraries a broken program cannot find
 
@@ -64,6 +66,15 @@ def tool_status(tool_id, install_dir, installed=None):
     installed = installed_tools(install_dir) if installed is None else installed
     if tool_id in installed:
         return Status("installed")
+    if tool_id == "reports":
+        # the document libraries may already be in the system's Python
+        from doc_libs import LIBRARIES, best_python
+        libs = best_python(install_dir)
+        if libs.complete:
+            return Status("elsewhere", libs.python)
+        if libs.present & set(LIBRARIES) - {"PIL"}:
+            return Status("partial", libs.python, libs.missing())
+        return Status("missing")
     commands = TOOL_COMMANDS.get(tool_id)
     path = find_command(commands, install_dir) if commands else None
     if not path:

@@ -26,6 +26,7 @@ import sys                                          # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "runner"))
 from monitors import make_monitor                   # noqa: E402
 from results import prepare_view                    # noqa: E402
+from doc_libs import NEEDS, best_python              # noqa: E402
 from imports import NoResults, summary_for          # noqa: E402
 from solvers import (build_command, clean_up_after_run, detect_job, job_name,   # noqa: E402
                      model_in_folder, physical_cores, request_clean_stop, results_dir, uses_threads)
@@ -668,14 +669,10 @@ class RunPage(Gtk.Box):
             self.on_make_documents()
 
     # ------------------------------------------------------------ documents and comparisons
-    def reports_python(self):
-        path = os.path.join(self.install_dir(), "envs", "reports", "bin", "python")
-        return path if os.access(path, os.X_OK) else None
-
     def on_make_documents(self):
         """Documents of the selected run: choose the types first, install the tool only if needed."""
         job = self.shown
-        options = DocumentsDialog(self.get_toplevel(), job.name).ask()
+        options = DocumentsDialog(self.get_toplevel(), job.name, self.install_dir()).ask()
         if options:
             self.request_documents([(os.path.join(job.results, "run.json"), job.name)], options, job)
 
@@ -719,34 +716,51 @@ class RunPage(Gtk.Box):
         self.request_documents(variants, comparison["options"], None)
 
     def request_documents(self, variants, options, job):
-        if self.reports_python():
-            self.make_documents(variants, options, job)
+        """Make the documents with the libraries this computer has; offer to install what is missing."""
+        libs = best_python(self.install_dir())
+        wanted = options["formats"]
+        blocked = [f for f in wanted if libs.missing_for(f)]
+        missing = sorted({name for f in wanted for name in libs.missing_for(f)} |
+                         (set() if libs.plots else {"matplotlib"}))
+        if not missing:
+            self.make_documents(variants, options, job, libs.python)
             return
+        possible = [f for f in wanted if f not in blocked]
+        names = {"pptx": "slide deck", "pdf": "PDF report", "docx": "Word report", "csv": "CSV data"}
         dialog = Gtk.MessageDialog(transient_for=self.get_toplevel(), message_type=Gtk.MessageType.QUESTION,
-                                   text="Install the Result documents tool?")
-        dialog.format_secondary_text(
-            "Making documents needs the Result documents tool (slide deck, PDF and Word libraries, about 550 MB, "
-            "installed once). SolverBridge installs it now and makes your documents as soon as it is ready.")
-        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Install and make documents", Gtk.ResponseType.OK)
+                                   text="Some document libraries are not on this computer")
+        detail = "Missing: %s." % ", ".join(missing)
+        if possible:
+            detail += " With what is here SolverBridge can make: %s%s." % (
+                ", ".join(names[f] for f in possible), "" if libs.plots else " (without plots)")
+        detail += (" The Result documents tool brings everything (about 550 MB, installed once); the documents "
+                   "are then made automatically.")
+        dialog.format_secondary_text(detail)
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        if possible:
+            dialog.add_button("Make what is possible now", Gtk.ResponseType.APPLY)
+        dialog.add_button("Install and make all", Gtk.ResponseType.OK)
         answer = dialog.run()
         dialog.destroy()
-        if answer != Gtk.ResponseType.OK:
-            return
-        self.pending_documents = (variants, options, job)
-        if not self.install_tools(["reports"], self.tool_installed):
-            self.pending_documents = None
-            self.status.set_text("Another installation is running; make the documents when it has finished.")
+        if answer == Gtk.ResponseType.APPLY:
+            self.make_documents(variants, dict(options, formats=possible), job, libs.python)
+        elif answer == Gtk.ResponseType.OK:
+            self.pending_documents = (variants, options, job)
+            if not self.install_tools(["reports"], self.tool_installed):
+                self.pending_documents = None
+                self.status.set_text("Another installation is running; make the documents when it has finished.")
 
     def tool_installed(self):
         """Called by the window after an installation it started for this page."""
         pending, self.pending_documents = self.pending_documents, None
-        if pending and self.reports_python():
-            self.make_documents(*pending)
+        libs = best_python(self.install_dir(), refresh=True)
+        if pending and libs.complete:
+            self.make_documents(*pending, python=libs.python)
         elif pending:
             self.status.set_text("The Result documents tool could not be installed; see the Install tools page.")
 
-    def make_documents(self, variants, options, job):
-        argv = [self.reports_python(), MAKE_DOCUMENTS] + [path for path, _ in variants]
+    def make_documents(self, variants, options, job, python):
+        argv = [python, MAKE_DOCUMENTS] + [path for path, _ in variants]
         for _path, label in variants if len(variants) > 1 else ():
             argv += ["--label", label]
         argv += ["--formats", ",".join(options["formats"]), "--install-dir", self.install_dir()]
@@ -797,19 +811,30 @@ def heading(text):
 
 
 class DocumentOptions(Gtk.Box):
-    """Document types, an optional slide template and optional author details (remembered if wanted)."""
+    """Document types (with the libraries each still needs), an optional slide template and optional
+    author details (remembered if wanted)."""
 
-    def __init__(self, on_change):
+    def __init__(self, on_change, install_dir):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.settings = load_document_settings()
         self.pack_start(heading("Documents to make"), False, False, 0)
         self.checks = {}
+        libs = best_python(install_dir)
         for key, label in DOC_FORMATS:
-            check = Gtk.CheckButton(label=label)
+            missing = libs.missing_for(key)
+            check = Gtk.CheckButton(label=label + ("   (needs %s, not on this computer)" % ", ".join(missing)
+                                                   if missing else ""))
             check.set_active(key in self.settings.get("formats", [k for k, _ in DOC_FORMATS]))
             check.connect("toggled", lambda *_: on_change())
             self.pack_start(check, False, False, 0)
             self.checks[key] = check
+        if not libs.complete:
+            note = Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=(
+                "Not on this computer: %s%s. Choose what you need anyway: when you press the button below, "
+                "SolverBridge offers to install them or to make what is possible now."
+                % (", ".join(libs.missing()), "" if libs.plots else "; matplotlib draws the plots")))
+            note.get_style_context().add_class("dim-label")
+            self.pack_start(note, False, False, 0)
 
         self.pack_start(heading("Slide template (optional)"), False, False, 0)
         row = Gtk.Box(spacing=8)
@@ -860,14 +885,14 @@ class DocumentOptions(Gtk.Box):
 class DocumentsDialog(Gtk.Dialog):
     """Documents of one run."""
 
-    def __init__(self, parent, name):
+    def __init__(self, parent, name, install_dir):
         Gtk.Dialog.__init__(self, title="Make documents: %s" % name, transient_for=parent, modal=True)
         self.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Make documents", Gtk.ResponseType.OK)
         self.get_widget_for_response(Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
         box = self.get_content_area()
         box.set_spacing(8)
         box.set_border_width(16)
-        self.options = DocumentOptions(self.update_ok)
+        self.options = DocumentOptions(self.update_ok, install_dir)
         box.pack_start(self.options, False, False, 0)
         hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=60,
                          label="To compare this run with other variants, use Compare variants on the Run page.")
@@ -946,7 +971,7 @@ class CompareDialog(Gtk.Dialog):
         box.pack_start(where, False, False, 0)
 
         box.pack_start(Gtk.Separator(), False, False, 4)
-        self.options = DocumentOptions(self.update_ok)
+        self.options = DocumentOptions(self.update_ok, install_dir)
         box.pack_start(self.options, False, False, 0)
         self.set_default_response(Gtk.ResponseType.OK)
         self.update_ok()

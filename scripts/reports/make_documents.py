@@ -75,16 +75,19 @@ def main():
         content = compare(runs, labels, out_dir, author, args.install_dir)
         base = "comparison"
 
-    made = []
-    if "pptx" in formats:
-        import deck
-        made.append(deck.write(content, os.path.join(out_dir, base + ".pptx"), args.template))
-    if "pdf" in formats:
-        import pdf
-        made.append(pdf.write(content, os.path.join(out_dir, base + ".pdf")))
-    if "docx" in formats:
-        import word
-        made.append(word.write(content, os.path.join(out_dir, base + ".docx")))
+    made, skipped = [], []
+    writers = (("pptx", "deck", "python-pptx and Pillow"), ("pdf", "pdf", "reportlab and Pillow"),
+               ("docx", "word", "python-docx"))
+    for fmt, module, libs in writers:
+        if fmt not in formats:
+            continue
+        try:
+            writer = __import__(module)
+        except ImportError as err:
+            skipped.append("%s skipped: it needs %s (%s)." % (fmt, libs, err))
+            continue
+        path = os.path.join(out_dir, base + "." + fmt)
+        made.append(writer.write(content, path, args.template) if fmt == "pptx" else writer.write(content, path))
     if "csv" in formats:
         made += content.csv_files
     elif content.csv_files:
@@ -100,8 +103,11 @@ def main():
     print("Written:")
     for path in made:
         print("  " + os.path.relpath(path, out_dir))
-    for note in content.notes:
+    for note in skipped + content.notes:
         print("Note: " + note)
+
+    if skipped and not made and not ("csv" in formats and content.csv_files):
+        sys.exit("No documents made: " + " ".join(skipped))
 
 
 if __name__ == "__main__":
