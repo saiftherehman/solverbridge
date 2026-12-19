@@ -26,6 +26,7 @@ import sys                                          # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "runner"))
 from monitors import make_monitor                   # noqa: E402
 from results import prepare_view                    # noqa: E402
+from imports import NoResults, summary_for          # noqa: E402
 from solvers import (build_command, clean_up_after_run, detect_job, job_name,   # noqa: E402
                      model_in_folder, physical_cores, request_clean_stop, results_dir, uses_threads)
 
@@ -107,13 +108,16 @@ class Job:
 
 class RunPage(Gtk.Box):
 
-    def __init__(self, install_dir_getter, show_install, show_convert):
+    def __init__(self, install_dir_getter, show_install, show_convert, install_tools):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=20)
         self.install_dir = install_dir_getter
         self.show_install = show_install        # callback(tool id): go to the Install tools page
         self.show_convert = show_convert        # callback(path): go to the Convert page with this model
+        self.install_tools = install_tools      # callback(tool ids, when done) -> False if busy
         self.plan = None
         self.jobs = []
+        self.comparisons = []                   # set up, waiting for their runs to end
+        self.pending_documents = None           # waiting for the Result documents tool
         self.shown = None                       # job whose details are on screen
         self.timer = None
 
@@ -194,6 +198,11 @@ class RunPage(Gtk.Box):
         self.run_hint = Gtk.Label(xalign=0)
         self.run_hint.get_style_context().add_class("dim-label")
         bar.pack_start(self.run_button, False, False, 0)
+        compare = Gtk.Button(label="Compare variants ...")
+        compare.set_tooltip_text("Set up a comparison of 2 to 4 variants: existing results, models to run, "
+                                 "or runs from this session, and make the documents in one go")
+        compare.connect("clicked", self.on_compare)
+        bar.pack_start(compare, False, False, 0)
         bar.pack_start(self.run_hint, True, True, 8)
         box.pack_start(bar, False, False, 0)
         return box
@@ -263,7 +272,12 @@ class RunPage(Gtk.Box):
         return box
 
     def on_run(self, _button):
-        job = Job(self.plan, int(self.threads_spin.get_value()))
+        self.add_job(self.plan)
+        self.load(self.plan.model)              # button text: Run / Add to queue
+
+    def add_job(self, plan):
+        """Put a run in the queue (and start it if nothing runs); returns the Job."""
+        job = Job(plan, int(self.threads_spin.get_value()))
         self.jobs.append(job)
         row = Gtk.ListBoxRow()
         row.job = job
@@ -288,7 +302,7 @@ class RunPage(Gtk.Box):
         self.update_row(job)
         self.queue_list.select_row(row)
         self.start_next()
-        self.load(self.plan.model)              # button text: Run / Add to queue
+        return job
 
     def on_remove_job(self, _button, row):
         if row.job.state == "running":
@@ -398,6 +412,7 @@ class RunPage(Gtk.Box):
         if self.shown is job:
             self.show_job(job)
         self.start_next()
+        self.comparisons_after(job)
         if self.plan:
             self.load(self.plan.model)
 
@@ -652,30 +667,98 @@ class RunPage(Gtk.Box):
         if response == Gtk.ResponseType.ACCEPT:
             self.on_make_documents()
 
+    # ------------------------------------------------------------ documents and comparisons
+    def reports_python(self):
+        path = os.path.join(self.install_dir(), "envs", "reports", "bin", "python")
+        return path if os.access(path, os.X_OK) else None
+
     def on_make_documents(self):
+        """Documents of the selected run: choose the types first, install the tool only if needed."""
         job = self.shown
-        python = os.path.join(self.install_dir(), "envs", "reports", "bin", "python")
-        if not os.access(python, os.X_OK):
-            self.status.set_text("Making documents needs the \"Result documents\" tool. Install it on the "
-                                 "Install tools page (about 550 MB), then press Make documents again.")
-            self.show_install("reports")
+        options = DocumentsDialog(self.get_toplevel(), job.name).ask()
+        if options:
+            self.request_documents([(os.path.join(job.results, "run.json"), job.name)], options, job)
+
+    def on_compare(self, _button):
+        session = [(j.name, os.path.join(j.results, "run.json")) for j in self.jobs
+                   if os.path.isfile(os.path.join(j.results, "run.json"))]
+        answer = CompareDialog(self.get_toplevel(), session, self.install_dir()).ask()
+        if answer is None:
             return
-        others = [(j.name, os.path.join(j.results, "run.json")) for j in self.jobs
-                  if j is not job and os.path.isfile(os.path.join(j.results, "run.json"))]
-        options = DocumentsDialog(self.get_toplevel(), (job.name, os.path.join(job.results, "run.json")),
-                                  others).ask()
-        if options is None:
+        variants, options = answer
+        jobs = []
+        for v in variants:
+            if v["kind"] == "run":
+                v["job"] = self.add_job(v["plan"])
+                jobs.append(v["job"])
+        comparison = {"variants": variants, "options": options, "jobs": jobs}
+        if jobs:
+            self.comparisons.append(comparison)
+            self.status.set_text("Comparison set up: %d model(s) run first, then the documents are made."
+                                 % len(jobs))
+            self.queue_list.select_row(jobs[0].row)
+        else:
+            self.start_comparison(comparison)
+
+    def comparisons_after(self, job):
+        """A run ended: make the comparisons whose runs are now all done."""
+        for comparison in [c for c in self.comparisons if job in c["jobs"]]:
+            if any(j.state in ("waiting", "running") for j in comparison["jobs"]):
+                continue
+            self.comparisons.remove(comparison)
+            failed = [j.name for j in comparison["jobs"] if j.state == "failed"]
+            if failed:
+                self.status.set_text("Comparison not made: %s failed. Fix the model and set it up again."
+                                     % ", ".join(failed))
+            else:
+                self.start_comparison(comparison)
+
+    def start_comparison(self, comparison):
+        variants = [(os.path.join(v["job"].results, "run.json") if v["kind"] == "run" else v["path"], v["label"])
+                    for v in comparison["variants"]]
+        self.request_documents(variants, comparison["options"], None)
+
+    def request_documents(self, variants, options, job):
+        if self.reports_python():
+            self.make_documents(variants, options, job)
             return
-        argv = [python, MAKE_DOCUMENTS] + [path for path, _ in options["variants"]]
-        for _path, label in options["variants"] if len(options["variants"]) > 1 else ():
+        dialog = Gtk.MessageDialog(transient_for=self.get_toplevel(), message_type=Gtk.MessageType.QUESTION,
+                                   text="Install the Result documents tool?")
+        dialog.format_secondary_text(
+            "Making documents needs the Result documents tool (slide deck, PDF and Word libraries, about 550 MB, "
+            "installed once). SolverBridge installs it now and makes your documents as soon as it is ready.")
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Install and make documents", Gtk.ResponseType.OK)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer != Gtk.ResponseType.OK:
+            return
+        self.pending_documents = (variants, options, job)
+        if not self.install_tools(["reports"], self.tool_installed):
+            self.pending_documents = None
+            self.status.set_text("Another installation is running; make the documents when it has finished.")
+
+    def tool_installed(self):
+        """Called by the window after an installation it started for this page."""
+        pending, self.pending_documents = self.pending_documents, None
+        if pending and self.reports_python():
+            self.make_documents(*pending)
+        elif pending:
+            self.status.set_text("The Result documents tool could not be installed; see the Install tools page.")
+
+    def make_documents(self, variants, options, job):
+        argv = [self.reports_python(), MAKE_DOCUMENTS] + [path for path, _ in variants]
+        for _path, label in variants if len(variants) > 1 else ():
             argv += ["--label", label]
         argv += ["--formats", ",".join(options["formats"]), "--install-dir", self.install_dir()]
+        if options.get("out") and len(variants) > 1:
+            argv += ["--out", options["out"]]
         if options["template"]:
             argv += ["--template", options["template"]]
         for key, _label in AUTHOR_FIELDS:
             if options["author"].get(key):
                 argv += ["--" + key, options["author"][key]]
-        self.status.set_text("Making documents ...")
+        what = "comparison documents" if len(variants) > 1 else "documents"
+        self.status.set_text("Making %s ..." % what)
         self.docs_button.set_sensitive(False)
 
         def work():
@@ -685,19 +768,21 @@ class RunPage(Gtk.Box):
                 output, code = done.stdout, done.returncode
             except (OSError, subprocess.TimeoutExpired) as err:
                 output, code = str(err), 1
-            GLib.idle_add(self.documents_ready, job, output, code)
+            GLib.idle_add(self.documents_ready, job, output, code, what)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def documents_ready(self, job, output, code):
-        self.docs_button.set_sensitive(True)
-        self.append(job, "\n" + output)
+    def documents_ready(self, job, output, code, what):
+        self.docs_button.set_sensitive(self.shown is not None and self.shown.state not in ("waiting", "running"))
+        if job is not None:
+            self.append(job, "\n" + output)
         folder = next((l[len("Folder: "):] for l in output.splitlines() if l.startswith("Folder: ")), None)
         if code == 0 and folder:
-            self.status.set_text("Documents written to %s" % folder)
+            self.status.set_text("%s written to %s" % (what.capitalize(), folder))
             self.open_uri(folder)
         else:
-            self.status.set_text("Making the documents failed; the reason is at the end of the solver output.")
+            reason = (output.strip().splitlines() or ["no output"])[-1]
+            self.status.set_text("Making the %s failed: %s" % (what, reason))
         return False
 
     @staticmethod
@@ -705,39 +790,30 @@ class RunPage(Gtk.Box):
         Gio.AppInfo.launch_default_for_uri(Gio.File.new_for_path(path).get_uri(), None)
 
 
-class DocumentsDialog(Gtk.Dialog):
-    """Which documents, optional comparison with other runs, an optional slide
-    template and optional author details."""
+def heading(text):
+    label = Gtk.Label(label=text, xalign=0)
+    label.get_style_context().add_class("track-title")
+    return label
 
-    def __init__(self, parent, current, others):
-        Gtk.Dialog.__init__(self, title="Make documents", transient_for=parent, modal=True)
-        self.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Make documents", Gtk.ResponseType.OK)
-        self.get_widget_for_response(Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+
+class DocumentOptions(Gtk.Box):
+    """Document types, an optional slide template and optional author details (remembered if wanted)."""
+
+    def __init__(self, on_change):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.settings = load_document_settings()
-        box = self.get_content_area()
-        box.set_spacing(8)
-        box.set_border_width(16)
-
-        box.pack_start(self.heading("Documents"), False, False, 0)
+        self.pack_start(heading("Documents to make"), False, False, 0)
         self.checks = {}
         for key, label in DOC_FORMATS:
             check = Gtk.CheckButton(label=label)
             check.set_active(key in self.settings.get("formats", [k for k, _ in DOC_FORMATS]))
-            check.connect("toggled", lambda *_: self.update_ok())
-            box.pack_start(check, False, False, 0)
+            check.connect("toggled", lambda *_: on_change())
+            self.pack_start(check, False, False, 0)
             self.checks[key] = check
 
-        box.pack_start(self.heading("Comparison (optional)"), False, False, 0)
-        self.compare = Gtk.CheckButton(label="Compare this run with other runs (2 to %d variants in one set of "
-                                             "documents)" % MAX_VARIANTS)
-        self.compare.connect("toggled", self.on_compare_toggled)
-        box.pack_start(self.compare, False, False, 0)
-        box.pack_start(self.build_variants(current, others), False, False, 0)
-
-        box.pack_start(self.heading("Slide template (optional)"), False, False, 0)
+        self.pack_start(heading("Slide template (optional)"), False, False, 0)
         row = Gtk.Box(spacing=8)
-        self.template = Gtk.FileChooserButton(title="Choose a PowerPoint template",
-                                              action=Gtk.FileChooserAction.OPEN)
+        self.template = Gtk.FileChooserButton(title="Choose a PowerPoint template", action=Gtk.FileChooserAction.OPEN)
         pptx = Gtk.FileFilter()
         pptx.set_name("PowerPoint (.pptx, .potx)")
         pptx.add_pattern("*.pptx")
@@ -749,12 +825,12 @@ class DocumentsDialog(Gtk.Dialog):
         clear.connect("clicked", lambda *_: self.template.unselect_all())
         row.pack_start(self.template, True, True, 0)
         row.pack_start(clear, False, False, 0)
-        box.pack_start(row, False, False, 0)
+        self.pack_start(row, False, False, 0)
         hint = Gtk.Label(label="Without a template the deck uses a plain white layout.", xalign=0)
         hint.get_style_context().add_class("dim-label")
-        box.pack_start(hint, False, False, 0)
+        self.pack_start(hint, False, False, 0)
 
-        box.pack_start(self.heading("Your details (optional, shown on the title page)"), False, False, 0)
+        self.pack_start(heading("Your details (optional, shown on the title page)"), False, False, 0)
         grid = Gtk.Grid(column_spacing=8, row_spacing=6)
         self.entries = {}
         for i, (key, label) in enumerate(AUTHOR_FIELDS):
@@ -763,121 +839,194 @@ class DocumentsDialog(Gtk.Dialog):
             grid.attach(Gtk.Label(label=label, xalign=0), 0, i, 1, 1)
             grid.attach(entry, 1, i, 1, 1)
             self.entries[key] = entry
-        box.pack_start(grid, False, False, 0)
+        self.pack_start(grid, False, False, 0)
         self.remember = Gtk.CheckButton(label="Remember these choices on this computer")
         self.remember.set_active(self.settings.get("remember", True))
-        box.pack_start(self.remember, False, False, 4)
+        self.pack_start(self.remember, False, False, 4)
+
+    def any_format(self):
+        return any(c.get_active() for c in self.checks.values())
+
+    def values(self):
+        return {"formats": [k for k, c in self.checks.items() if c.get_active()],
+                "template": self.template.get_filename(),
+                "author": {k: e.get_text().strip() for k, e in self.entries.items() if e.get_text().strip()},
+                "remember": self.remember.get_active()}
+
+    def save(self, values):
+        save_document_settings(values if values["remember"] else {"remember": False})
+
+
+class DocumentsDialog(Gtk.Dialog):
+    """Documents of one run."""
+
+    def __init__(self, parent, name):
+        Gtk.Dialog.__init__(self, title="Make documents: %s" % name, transient_for=parent, modal=True)
+        self.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Make documents", Gtk.ResponseType.OK)
+        self.get_widget_for_response(Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+        box = self.get_content_area()
+        box.set_spacing(8)
+        box.set_border_width(16)
+        self.options = DocumentOptions(self.update_ok)
+        box.pack_start(self.options, False, False, 0)
+        hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=60,
+                         label="To compare this run with other variants, use Compare variants on the Run page.")
+        hint.get_style_context().add_class("dim-label")
+        box.pack_start(hint, False, False, 0)
         self.set_default_response(Gtk.ResponseType.OK)
         self.update_ok()
 
-    @staticmethod
-    def heading(text):
-        label = Gtk.Label(label=text, xalign=0)
-        label.get_style_context().add_class("track-title")
-        return label
-
-    # ------------------------------------------------------------ variants
-    def build_variants(self, current, others):
-        self.variants = []                      # [(run.json, label entry, row)]
-        self.variants_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=24)
-        hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=60, label=(
-            "Give each variant a short name (for example \"t = 1.0 mm\"). The first one is the reference: "
-            "the others are shown as a change against it, and all pictures use the same colour scale."))
-        hint.get_style_context().add_class("dim-label")
-        self.variant_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        add = Gtk.Box(spacing=8)
-        self.session_combo = Gtk.ComboBoxText()
-        for name, path in others:
-            self.session_combo.append(path, name)
-        self.session_combo.set_active(0)
-        add_session = Gtk.Button(label="Add")
-        add_session.connect("clicked", lambda *_: self.add_variant(self.session_combo.get_active_id(),
-                                                                   self.session_combo.get_active_text()))
-        earlier = Gtk.Button(label="Earlier run ...")
-        earlier.connect("clicked", self.on_add_earlier)
-        if others:
-            add.pack_start(Gtk.Label(label="Run from this session"), False, False, 0)
-            add.pack_start(self.session_combo, True, True, 0)
-            add.pack_start(add_session, False, False, 0)
-        add.pack_start(earlier, False, False, 0)
-        self.variants_note = Gtk.Label(xalign=0)
-        self.variants_note.get_style_context().add_class("state-fail")
-        for widget in (hint, self.variant_list, add, self.variants_note):
-            self.variants_box.pack_start(widget, False, False, 0)
-        self.add_variant(current[1], current[0], removable=False)
-        return self.variants_box
-
-    def add_variant(self, path, name, removable=True):
-        if not path or any(v[0] == path for v in self.variants) or len(self.variants) >= MAX_VARIANTS:
-            return
-        row = Gtk.Box(spacing=8)
-        letter = Gtk.Label(label=chr(65 + len(self.variants)), width_chars=2)
-        entry = Gtk.Entry(text=name, width_chars=22)
-        where = Gtk.Label(label=os.path.dirname(os.path.dirname(path)), xalign=0, max_width_chars=40,
-                          ellipsize=Pango.EllipsizeMode.START, tooltip_text=path)
-        where.get_style_context().add_class("dim-label")
-        row.pack_start(letter, False, False, 0)
-        row.pack_start(entry, False, False, 0)
-        row.pack_start(where, True, True, 0)
-        if removable:
-            remove = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.BUTTON)
-            remove.set_relief(Gtk.ReliefStyle.NONE)
-            remove.connect("clicked", self.on_remove_variant, path)
-            row.pack_start(remove, False, False, 0)
-        row.show_all()
-        self.variant_list.pack_start(row, False, False, 0)
-        self.variants.append((path, entry, row))
-        self.update_ok()
-
-    def on_remove_variant(self, _button, path):
-        for variant in self.variants:
-            if variant[0] == path:
-                self.variant_list.remove(variant[2])
-                self.variants.remove(variant)
-        for i, (_p, _e, row) in enumerate(self.variants):
-            row.get_children()[0].set_text(chr(65 + i))
-        self.update_ok()
-
-    def on_add_earlier(self, _button):
-        dialog = Gtk.FileChooserDialog(title="Choose the run.json of an earlier run (in its <name>_results folder)",
-                                       transient_for=self, action=Gtk.FileChooserAction.OPEN)
-        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Add", Gtk.ResponseType.OK)
-        runs = Gtk.FileFilter()
-        runs.set_name("Run summaries (run.json)")
-        runs.add_pattern("run.json")
-        dialog.add_filter(runs)
-        if dialog.run() == Gtk.ResponseType.OK:
-            path = dialog.get_filename()
-            self.add_variant(path, os.path.basename(os.path.dirname(path))[:-len("_results")] or "run")
-        dialog.destroy()
-
-    def on_compare_toggled(self, check):
-        self.variants_box.set_visible(check.get_active())
-        self.update_ok()
-
     def update_ok(self):
-        formats = any(c.get_active() for c in self.checks.values())
-        enough = not self.compare.get_active() or len(self.variants) >= 2
-        self.variants_note.set_text("" if enough else "Add at least one more run to compare.")
-        self.set_response_sensitive(Gtk.ResponseType.OK, formats and enough)
+        self.set_response_sensitive(Gtk.ResponseType.OK, self.options.any_format())
 
     def ask(self):
         self.show_all()
-        self.variants_box.set_visible(self.compare.get_active())
         answer = self.run()
-        options = {
-            "formats": [k for k, c in self.checks.items() if c.get_active()],
-            "template": self.template.get_filename(),
-            "author": {k: e.get_text().strip() for k, e in self.entries.items() if e.get_text().strip()},
-            "remember": self.remember.get_active(),
-        }
-        chosen = self.variants if self.compare.get_active() else self.variants[:1]
-        variants = [(path, entry.get_text().strip() or chr(65 + i)) for i, (path, entry, _r) in enumerate(chosen)]
+        values = self.options.values()
         self.destroy()
         if answer != Gtk.ResponseType.OK:
             return None
-        save_document_settings(options if options["remember"] else {"remember": False})
-        return dict(options, variants=variants)
+        self.options.save(values)
+        return values
+
+
+class CompareDialog(Gtk.Dialog):
+    """Set up a comparison in one go: 2 to 4 variants, each from existing results (no new run),
+    a model to run first, or a run from this session; then the document options."""
+
+    KINDS = {"results": "existing results", "run": "will be run first", "session": "run from this session"}
+
+    def __init__(self, parent, session, install_dir):
+        Gtk.Dialog.__init__(self, title="Compare variants", transient_for=parent, modal=True)
+        self.install_dir = install_dir
+        self.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Make comparison", Gtk.ResponseType.OK)
+        self.get_widget_for_response(Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+        self.variants = []                     # dicts: kind, path, plan, label entry, row
+        box = self.get_content_area()
+        box.set_spacing(8)
+        box.set_border_width(16)
+
+        box.pack_start(heading("Variants (2 to %d)" % MAX_VARIANTS), False, False, 0)
+        hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=(
+            "Add the variants one by one. Results you already have are used as they are, nothing is run again: "
+            "choose the model file (or OpenFOAM case) with its results next to it, or its <name>_results folder. "
+            "Models without results are run first. The first variant is the reference; name each one, for "
+            "example \"t = 1.0 mm\"."))
+        hint.get_style_context().add_class("dim-label")
+        box.pack_start(hint, False, False, 0)
+        self.variant_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.pack_start(self.variant_list, False, False, 0)
+
+        menu = Gtk.Menu()
+        items = [("Existing results: model file or run.json ...", lambda: self.choose("results", False)),
+                 ("Existing results: OpenFOAM case or _results folder ...", lambda: self.choose("results", True)),
+                 ("Model to run: model file ...", lambda: self.choose("run", False)),
+                 ("Model to run: OpenFOAM case folder ...", lambda: self.choose("run", True))]
+        items += [("Run from this session: %s" % name, lambda p=path, n=name: self.add("session", p, None, n))
+                  for name, path in session]
+        for text, action in items:
+            item = Gtk.MenuItem(label=text)
+            item.connect("activate", lambda _i, a=action: a())
+            menu.append(item)
+        menu.show_all()
+        add = Gtk.MenuButton(label="Add a variant", popup=menu, halign=Gtk.Align.START)
+        box.pack_start(add, False, False, 0)
+        self.note = Gtk.Label(xalign=0, wrap=True, max_width_chars=70)
+        self.note.get_style_context().add_class("state-fail")
+        box.pack_start(self.note, False, False, 0)
+
+        box.pack_start(heading("Save the comparison in (optional)"), False, False, 0)
+        self.out = Gtk.FileChooserButton(title="Folder for the comparison documents",
+                                         action=Gtk.FileChooserAction.SELECT_FOLDER)
+        box.pack_start(self.out, False, False, 0)
+        where = Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=(
+            "Without a folder: the folder that holds all variants (also when they are in its subfolders), "
+            "otherwise the latest variant's folder."))
+        where.get_style_context().add_class("dim-label")
+        box.pack_start(where, False, False, 0)
+
+        box.pack_start(Gtk.Separator(), False, False, 4)
+        self.options = DocumentOptions(self.update_ok)
+        box.pack_start(self.options, False, False, 0)
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.update_ok()
+
+    def choose(self, kind, folder):
+        title = {("results", False): "Choose a model file with results next to it, or a run.json",
+                 ("results", True): "Choose an OpenFOAM case or a <name>_results folder",
+                 ("run", False): "Choose a model to run", ("run", True): "Choose an OpenFOAM case folder to run"}
+        dialog = Gtk.FileChooserDialog(title=title[(kind, folder)], transient_for=self,
+                                       action=Gtk.FileChooserAction.SELECT_FOLDER if folder else
+                                       Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Add", Gtk.ResponseType.OK)
+        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.OK else None
+        dialog.destroy()
+        if not path:
+            return
+        if kind == "results":
+            try:
+                run, run_json = summary_for(path, self.install_dir)
+            except NoResults as err:
+                self.note.set_text(str(err))
+                return
+            self.add("results", run_json, None, run["name"])
+        else:
+            plan = detect_job(path, self.install_dir)
+            if not plan.ok:
+                self.note.set_text(plan.problem)
+                return
+            self.add("run", plan.model, plan, job_name(plan.model))
+
+    def add(self, kind, path, plan, name):
+        self.note.set_text("")
+        if any(v["path"] == path for v in self.variants):
+            self.note.set_text("%s is already in the list." % name)
+            return
+        if len(self.variants) >= MAX_VARIANTS:
+            self.note.set_text("A comparison takes at most %d variants." % MAX_VARIANTS)
+            return
+        row = Gtk.Box(spacing=8)
+        letter = Gtk.Label(label=chr(65 + len(self.variants)), width_chars=2)
+        entry = Gtk.Entry(text=name, width_chars=20)
+        kind_label = Gtk.Label(label=self.KINDS[kind], xalign=0, width_chars=20)
+        kind_label.get_style_context().add_class("dim-label")
+        where = Gtk.Label(label=path, xalign=0, max_width_chars=40, ellipsize=Pango.EllipsizeMode.START,
+                          tooltip_text=path)
+        where.get_style_context().add_class("dim-label")
+        remove = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.BUTTON)
+        remove.set_relief(Gtk.ReliefStyle.NONE)
+        remove.set_tooltip_text("Take this variant out")
+        for widget, expand in ((letter, False), (entry, False), (kind_label, False), (where, True), (remove, False)):
+            row.pack_start(widget, expand, expand, 0)
+        row.show_all()
+        variant = {"kind": "run" if kind == "run" else "results", "path": path, "plan": plan, "entry": entry,
+                   "row": row, "letter": letter}
+        remove.connect("clicked", lambda _b: self.remove(variant))
+        self.variant_list.pack_start(row, False, False, 0)
+        self.variants.append(variant)
+        self.update_ok()
+
+    def remove(self, variant):
+        self.variant_list.remove(variant["row"])
+        self.variants.remove(variant)
+        for i, v in enumerate(self.variants):
+            v["letter"].set_text(chr(65 + i))
+        self.update_ok()
+
+    def update_ok(self):
+        self.set_response_sensitive(Gtk.ResponseType.OK, len(self.variants) >= 2 and self.options.any_format())
+
+    def ask(self):
+        self.show_all()
+        answer = self.run()
+        values = dict(self.options.values(), out=self.out.get_filename())
+        variants = [{"kind": v["kind"], "path": v["path"], "plan": v["plan"],
+                     "label": v["entry"].get_text().strip() or chr(65 + i)} for i, v in enumerate(self.variants)]
+        self.destroy()
+        if answer != Gtk.ResponseType.OK:
+            return None
+        self.options.save({k: v for k, v in values.items() if k != "out"})    # the folder is per comparison
+        return variants, values
 
 
 def load_document_settings():
