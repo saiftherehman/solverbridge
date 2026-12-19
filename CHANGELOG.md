@@ -7,6 +7,10 @@ Changed
   the reader's GitHub theme; the quick start covers converting and running,
   the terminal commands include --convert and --documents, and updating is
   explained.
+- README: the licence of every tool and library in a table, checked against
+  their sources (MYSTRAN was missing; Gmsh 5 is now AGPL-3.0-or-later).
+- Gmsh from PyPI starts through Gmsh's own start script from the wheel, so
+  SolverBridge's files contain no code that imports Gmsh.
 
 Fixed
 - Status colours (installed, running, failed) were made for a light window
