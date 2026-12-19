@@ -208,10 +208,16 @@ class RunPage(Gtk.Box):
         self.plan = detect_job(path, self.install_dir())
         p = self.plan
         if p.solver:
-            self.solver_label.set_text("%s  (%s)" % (p.solver.name, p.format_name))
+            where = ": " + os.path.basename(p.model.rstrip(os.sep)) if os.path.isdir(p.model) else ""
+            self.solver_label.set_text("%s  (%s%s)" % (p.solver.name, p.format_name, where))
         else:
             self.solver_label.set_text(p.format_name or "no solver for this file")
-        if p.ok:
+        if p.ok and p.notice:
+            self.problem_label.set_text(p.notice)
+            self.problem_bar.set_message_type(Gtk.MessageType.WARNING)
+            self.problem_button.set_visible(False)
+            self.problem_bar.show()
+        elif p.ok:
             self.problem_bar.hide()
         else:
             self.problem_label.set_text(p.problem)
@@ -306,7 +312,7 @@ class RunPage(Gtk.Box):
         argv, cwd, extra_env = build_command(job.plan, job.threads)
         try:
             os.makedirs(job.results, exist_ok=True)
-            log_file = open(job.log_path, "w")
+            log_file = open(job.log_path, "w", buffering=1)      # line by line: the log is readable during the run
             job.proc = subprocess.Popen(argv, cwd=cwd, env=dict(os.environ, **extra_env),
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                         universal_newlines=True, errors="replace", bufsize=1,

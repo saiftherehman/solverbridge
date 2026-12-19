@@ -74,17 +74,24 @@ solver:
 
 | From | To | How far it gets |
 |---|---|---|
-| LS-DYNA `.k` | OpenCourant | Good. Include files merged, every keyword checked against the installed OpenCourant, unsupported ones commented out, OpenCourant's model check run |
-| Abaqus `.inp` | CalculiX | Good. Part/Assembly flattened, element types, boundary types and output requests mapped |
-| Nastran `.bdf` | MYSTRAN | Good for linear statics, normal modes and buckling: run as is, unsupported cards commented out |
+| LS-DYNA `.k` | OpenCourant | Good. Include files merged (`*INCLUDE_TRANSFORM` files copied), every keyword checked against the installed OpenCourant, `*CONTROL_UNITS` added for spot welds, OpenCourant's model check run. All CCSA vehicle models pass the check |
+| Abaqus `.inp` | CalculiX | Good. Part/Assembly flattened, element types, boundary types and output requests mapped, names cleaned; missing materials and steps get marked placeholders |
+| Nastran `.bdf` | MYSTRAN | Good for linear statics, normal modes and buckling: run as is, unsupported cards commented out; decks without `SOL` or materials are completed |
 | Nastran `.bdf` | CalculiX | Good for linear models: mesh, properties, MAT1, SPC, loads and subcases translated |
-| PAM-CRASH `.pc` | OpenCourant | Limited: mesh and parts only; materials, thicknesses and contacts are placeholders to fill in |
-| Fluent `.msh`, STAR-CCM+ `.ccm` | OpenFOAM | Mesh converted; a runnable starting case is set up around it |
+| PAM-CRASH `.pc` | OpenCourant | Mesh, parts and shell thicknesses, elastic and elasto-plastic materials (types 1, 101, 103), groups, fixed boundary conditions, initial velocities, automatic contacts and time history; other material types become marked placeholders |
+| Fluent `.msh`, STAR-CD `.vrt/.cel/.bnd` | OpenFOAM | Mesh converted (2D meshes recognised, size reported); a runnable starting case is set up around it |
+| STAR-CCM+ `.ccm` | OpenFOAM | Only with an OpenFOAM built with Siemens' libccmio, which the free builds leave out. Look under File > Export in STAR-CCM+ for a format listed above and convert that file instead |
 
 ```bash
 solverbridge --convert car_crash.k --check             # LS-DYNA -> OpenCourant, with model check
 solverbridge --convert bracket.bdf --to calculix       # Nastran -> CalculiX
 ```
+
+These were tested with the public CCSA vehicle models (up to the 2.7 million
+node Dodge RAM, which needs about 12 GB of memory) and with PAM-CRASH, Abaqus
+and Nastran decks written by a pre-processor. Anything a converter adds on its own
+(units, placeholder materials, an analysis step) is listed in the report as a
+change to check.
 
 The converted model goes into a folder next to the original
 (`<name>_<solver>/`), together with `REPORT.txt`, which lists what was
@@ -153,6 +160,22 @@ Pictures of the model need ParaView (rendered in the background with
 `pvbatch`). MYSTRAN writes nothing ParaView can open, so its documents have
 tables and plots only.
 
+## Linux recommended
+
+SolverBridge works best on Linux, and we recommend a Linux distribution
+(Ubuntu, Fedora, Rocky Linux and others) for simulation work:
+
+- Every tool here has a native Linux build. OpenCourant, OpenFOAM and MYSTRAN
+  are developed on Linux first; on Windows OpenFOAM needs WSL, and on macOS
+  OpenCourant needs a container.
+- The compute clusters you may move to later run Linux, so models, scripts
+  and habits carry over unchanged.
+- The system can be shaped to the work: scripts, job queues, file systems,
+  and no updates that restart the computer in the middle of a long run.
+- It is free, so a spare workstation can become a calculation machine.
+
+Windows and macOS versions are planned.
+
 ## Requirements
 
 - Linux x86-64: Ubuntu 22.04 or newer, RHEL / Rocky / CentOS 8 or newer
@@ -195,6 +218,9 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **Folders:** the defaults are at the top of `scripts/select_tools.sh`.
   For one run, set `DOWNLOAD_DIR` and `INSTALL_PREFIX`, or use the folder
   fields in the window.
+- **Gmsh source:** gmsh.info first, the PyPI wheel when that site does not
+  answer (`GMSH_TGZ` and the fallback at the top of
+  `scripts/download_free_solvers.sh`).
 - **Versions:** most are resolved to the newest release at download time.
   The fixed fallbacks (CalculiX, OpenFOAM) and the MYSTRAN repository address
   are at the top of `scripts/download_free_solvers.sh`.

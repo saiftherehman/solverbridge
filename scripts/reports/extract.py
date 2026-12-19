@@ -29,6 +29,7 @@ TH2CSV_TIMEOUT = 300
 OC_ENERGIES = ("INTERNAL ENERGY", "KINETIC ENERGY", "CONTACT ENERGY", "HOURGLASS ENERGY", "EXTERNAL WORK")
 HOURGLASS_LIMIT = 0.10           # hourglass energy above 10 % of internal energy is a common warning sign
 MODE_PICTURES = 4
+RIGID_SHARE = 1e-3               # modes below this share of the highest frequency count as rigid-body modes
 KEY_MODES = 10
 
 
@@ -62,6 +63,19 @@ class Extract:
         self.run = run
         self.key, self.tables, self.pictures, self.csv, self.notes = [], [], [], [], []
         self.curves, self.bars = {}, {}
+
+
+def warn_rigid_modes(run, frequencies, eigenvalues=()):
+    """Modes at about 0 Hz mean part of the model can move freely (a missing support or an
+    unconnected part). Their shapes are meaningless and the real modes are shifted up the list."""
+    top = max(frequencies or [0])
+    rigid = sum(1 for i, f in enumerate(frequencies)
+                if f <= RIGID_SHARE * top or (i < len(eigenvalues) and eigenvalues[i] < 0))
+    if rigid:
+        warning = ("%d mode(s) at about 0 Hz: part of the model is free to move as a rigid body (a missing "
+                   "support, or a part not connected to the rest). Check the constraints and connections." % rigid)
+        if warning not in run["warnings"]:
+            run["warnings"].append(warning)
 
 
 def extract(run, install_dir):
@@ -156,6 +170,7 @@ def calculix(data, run, install_dir):
                                         [("Mode %d" % r["index"], r["value"]) for r in rows],
                                         "Natural frequency of each mode.")
         data.key += [("Mode %d frequency (Hz)" % r["index"], r["value"]) for r in rows[:KEY_MODES]]
+        warn_rigid_modes(run, [r["value"] for r in rows])
     else:
         header = ["Output", "Step time", "Max displacement", "at node", "Max von Mises", "at node"]
         table = [[r["index"], r["value"], r.get("max_disp", ""), r.get("max_disp_node", ""),
@@ -214,6 +229,7 @@ def mystran(data, run, install_dir):
                                         [("Mode %d" % m, c) for m, _, c in f["eigen"]],
                                         "Natural frequency of each extracted mode.")
         data.key += [("Mode %d frequency (Hz)" % m, c) for m, _, c in f["eigen"][:KEY_MODES]]
+        warn_rigid_modes(run, [c for _, _, c in f["eigen"]], [e for _, e, _ in f["eigen"]])
     if f["displacements"]:
         header = ["Grid", "T1", "T2", "T3", "R1", "R2", "R3"]
         rows = sorted(([g] + v for g, v in f["displacements"]),
@@ -246,7 +262,7 @@ def openfoam(data, run, install_dir):
         data.pictures.append(Picture(
             "field_" + field, label, {"files": [foam], "reader": "foam", "time": "last",
                                       "color": [["CELLS", field], ["POINTS", field]], "warp": None, "label": label},
-            "%s at the last written time (%s)." % (label, times[-1])))
+            "%s at the last written time." % label))
 
 
 def _is_number(text):

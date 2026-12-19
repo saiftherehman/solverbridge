@@ -10,6 +10,7 @@ FORMATS = {
     "pamcrash": "PAM-CRASH deck",
     "fluent": "Fluent mesh",
     "starccm": "STAR-CCM+ mesh",
+    "starcd": "STAR-CD / PROSTAR mesh (.vrt .cel .bnd)",
 }
 
 
@@ -18,6 +19,8 @@ def detect_format(path):
     ext = os.path.splitext(path)[1].lower()
     if ext == ".ccm":
         return "starccm"
+    if ext in (".vrt", ".cel", ".bnd"):
+        return "starcd"
     if ext in (".msh", ".cas") and _looks_like_fluent(path):
         return "fluent"
     with open(path, errors="replace") as f:

@@ -188,6 +188,7 @@ chmod +x FreeCAD_*.AppImage
 <h2>7. Gmsh (optional mesher)</h2>
 <pre><code>sudo apt install -y gmsh          # Ubuntu
 # RHEL/CentOS: download the Linux SDK/binary from https://gmsh.info , extract, run bin/gmsh</code></pre>
+<p>When gmsh.info does not answer (it was down several times in December 2026), <code>setup.sh</code> downloads the official Gmsh wheel from PyPI instead. It holds the same program, including the window; SolverBridge starts it with the system Python.</p>
 <p>The gmsh.info build needs <code>libGLU.so.1</code>, which minimal desktops lack (<code>error while loading shared libraries: libGLU.so.1</code>). <code>setup.sh</code> then copies that one library from conda-forge next to Gmsh (under 1 MB) and starts Gmsh through a small wrapper. By hand: <code>sudo apt install libglu1-mesa</code> (Ubuntu) or <code>sudo dnf install mesa-libGLU</code> (RHEL).</p>
 
 <h2>Result documents (optional)</h2>

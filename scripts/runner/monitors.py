@@ -315,6 +315,12 @@ class OpenFoamMonitor(Monitor):
         self.steps = 0
         self.lowest = {}
         self.set("Threads", "1 (serial run)")
+        try:
+            with open(os.path.join(model, "system", "fvSolution"), errors="replace") as f:
+                if "residualControl" in f.read():
+                    self.set("Stops early", "when the residuals reach the targets in fvSolution")
+        except OSError:
+            pass
 
     def feed(self, line):
         match = self.TIME.match(line.strip())

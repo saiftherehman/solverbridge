@@ -39,6 +39,10 @@ SOLVERS = {s.id: s for s in (
            "time folders in the case, shown in ParaView through case.foam"),
 )}
 
+# memory of an OpenCourant run per byte of model file (Dodge RAM: 289 MB of decks, 11.6 GB peak)
+MEMORY_PER_MODEL_BYTE = 40
+MEMORY_SHARE = 0.8               # warn when a run needs more than this share of the free memory
+
 # formats that a free solver cannot read as they are: convert them first
 CONVERT_FIRST = {"pamcrash", "fluent", "starccm"}
 
@@ -53,6 +57,7 @@ class Plan:
         self.problem = problem        # text shown on the page when the run cannot start
         self.action = action          # "install", "convert" or None: the way out of the problem
         self.format_name = format_name
+        self.notice = None            # a warning that does not stop the run (memory)
 
     @property
     def ok(self):
@@ -115,8 +120,41 @@ def detect_job(path, install_dir=DEFAULT_INSTALL_DIR):
         "CalculiX/Abaqus .inp (CalculiX), Nastran .bdf/.dat (MYSTRAN), OpenFOAM case folders (OpenFOAM)."))
 
 
+def available_memory():
+    """Free memory in bytes (MemAvailable), None where /proc/meminfo is not readable."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def model_bytes(model):
+    """Size of a model with the files next to it that it may include (same extension family)."""
+    folder = os.path.dirname(model)
+    ext = os.path.splitext(model)[1].lower()
+    family = (".k", ".key", ".dyn") if ext in (".k", ".key", ".dyn") else (ext,)
+    return sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder)
+               if os.path.splitext(f)[1].lower() in family and os.path.isfile(os.path.join(folder, f)))
+
+
+def memory_notice(plan, free=None):
+    if plan.solver.id != "opencourant" or os.path.isdir(plan.model):
+        return None
+    need = model_bytes(plan.model) * MEMORY_PER_MODEL_BYTE
+    free = available_memory() if free is None else free
+    if free is None or need <= MEMORY_SHARE * free:
+        return None
+    return ("This model may need about %.0f GB of memory and %.0f GB are free. Close other programs before "
+            "running, or the computer may become very slow." % (need / 1e9, free / 1e9))
+
+
 def _with_command(plan, install_dir):
     plan.command = find_command(plan.solver.commands, install_dir)
+    plan.notice = memory_notice(plan)
     if plan.command is None:
         plan.action = "install"
         plan.problem = ("%s is needed for this model but is not installed. Install it on the "

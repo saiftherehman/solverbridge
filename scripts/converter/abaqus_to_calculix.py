@@ -57,6 +57,13 @@ OUTPUT_VARS = {"U": "U", "RF": "RF", "CF": "CF", "NT": "NT", "V": "V", "S": "S",
                "UR": "U", "RM": "RF", "COORD": None, "STATUS": None, "EVOL": None, "IVOL": None, "ALLAE": None}
 
 
+# *INITIAL CONDITIONS types CalculiX reads (ccx manual 2.2x)
+CCX_INITIAL = {"DISPLACEMENT", "FLUID VELOCITY", "MASS FLOW", "PLASTIC STRAIN", "PRESSURE", "SOLUTION", "STRESS",
+               "TEMPERATURE", "TOTAL PRESSURE", "VELOCITY"}
+NAME_PARAMS = ("NAME", "ELSET", "NSET", "MATERIAL", "SURFACE", "INTERACTION", "ORIENTATION", "AMPLITUDE")
+DEFAULT_MODES = 10               # modes of the step added to decks without one
+GOOD_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
+
 # named boundary types -> degrees of freedom (translations 1-3, rotations 4-6)
 BOUNDARY_TYPES = {"ENCASTRE": [1, 2, 3, 4, 5, 6], "PINNED": [1, 2, 3], "XSYMM": [1, 5, 6], "YSYMM": [2, 4, 6],
                   "ZSYMM": [3, 4, 5], "XASYMM": [2, 3, 4], "YASYMM": [1, 3, 5], "ZASYMM": [1, 2, 6]}
@@ -87,7 +94,18 @@ def convert(path, out_dir, report, install_dir, check=False):
     blocks = read_keyword_deck(path, "abaqus", report)
     if any(b.keyword == "PART" for b in blocks):
         blocks = _flatten(blocks, report)
+    _clean_names(blocks, report)
+    missing = _check_model(blocks, report)
     lines = _translate(blocks, report)
+    if not any(b.keyword == "STEP" for b in blocks):
+        lines += ["** added by SolverBridge: the deck had no step", "*STEP", "*FREQUENCY", str(DEFAULT_MODES),
+                  "*NODE FILE", "U", "*EL FILE", "S", "*END STEP"]
+    if missing:
+        # placeholder materials so the deck runs; put before the first step (model data ends there)
+        at = next((i for i, l in enumerate(lines) if l.upper().startswith("*STEP")), len(lines))
+        lines[at:at] = [l for mat in missing for l in (
+            "** PLACEHOLDER material (steel, mm-t-s) added by SolverBridge: replace with the real values",
+            "*MATERIAL, NAME=%s" % mat, "*ELASTIC", "210000., 0.3", "*DENSITY", "7.85E-9")]
 
     deck = os.path.join(out_dir, name + ".inp")
     with open(deck, "w") as f:
@@ -103,6 +121,76 @@ def convert(path, out_dir, report, install_dir, check=False):
     if check:
         _run_ccx(deck, out_dir, report, install_dir)
     report.run_command = "cd %s && ccx -i %s" % (out_dir, name)
+
+
+# --------------------------------------------------------------------------- checks before translating
+def _clean_names(blocks, report):
+    """Names with characters CalculiX does not read (some pre-processors write 'P1;TUBE') get a plain
+    name, changed the same way in every keyword and data line that uses them."""
+    names = {}
+    for b in blocks:
+        for key in NAME_PARAMS:
+            value = b.params.get(key, "").strip('"')
+            if value and not GOOD_NAME.match(value) and value not in names:
+                clean = re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_") or "NAME"
+                while clean.upper() in {n.upper() for n in names.values()}:
+                    clean += "_"
+                names[value] = clean
+    if not names:
+        return
+    pattern = re.compile(r"(?<![A-Za-z0-9_.;-])(%s)(?![A-Za-z0-9_.;-])" % "|".join(
+        re.escape(n) for n in sorted(names, key=len, reverse=True)), re.I)
+    upper = {n.upper(): c for n, c in names.items()}
+
+    def swap(text):
+        return pattern.sub(lambda m: upper[m.group(1).upper()], text)
+
+    for b in blocks:
+        b.header = swap(b.header)
+        b.params = {k: swap(v) for k, v in b.params.items()}
+        if b.keyword in ("ELSET", "NSET", "SURFACE", "BOUNDARY", "CLOAD", "DLOAD", "INITIAL_CONDITIONS", "TIE",
+                         "CONTACT_PAIR", "COUPLING", "DISTRIBUTING", "RIGID_BODY", "EQUATION", "DSLOAD", "TEMPERATURE"):
+            b.lines = [swap(l) for l in b.lines]
+    report.approximated("%d name(s) with characters CalculiX does not read were renamed, for example %s -> %s."
+                        % (len(names), next(iter(names)), next(iter(names.values()))))
+
+
+def _check_model(blocks, report):
+    """Things a deck from a pre-processor may lack, which CalculiX needs."""
+    defined = {b.params.get("NAME", "").upper() for b in blocks if b.keyword == "MATERIAL"}
+    used = Counter(b.params.get("MATERIAL", "").upper() for b in blocks
+                   if b.keyword.endswith("_SECTION") and b.params.get("MATERIAL"))
+    missing = []
+    for mat, n in sorted(used.items()):
+        if mat not in defined:
+            missing.append(mat)
+            report.manual("Material %s is used by %d section(s) but not defined: a PLACEHOLDER (steel in mm, t, s) "
+                          "was added so the deck runs. Replace it with the real material." % (mat, n))
+    if not any(b.keyword == "STEP" for b in blocks):
+        report.approximated("No *STEP: a normal modes step (*FREQUENCY, first %d modes) was added so the model runs. "
+                            "Replace it with the analysis the deck was meant for." % DEFAULT_MODES)
+    for b in blocks:
+        if b.keyword == "INITIAL_CONDITIONS":
+            kind = re.sub(r"\s+", " ", b.params.get("TYPE", "").upper().replace("_", " "))
+            if kind and kind not in CCX_INITIAL:
+                b.keyword = "INITIAL_CONDITIONS_" + kind.replace(" ", "_")     # not in CCX_KEYWORDS: commented out
+    # element surfaces without face labels: CalculiX needs S1..S6 / SPOS / SNEG. When only
+    # keywords CalculiX does not read use such a surface, it is left out.
+    readers = [b for b in blocks if b.keyword in CCX_KEYWORDS and b.keyword != "SURFACE"]
+    for b in blocks:
+        if b.keyword != "SURFACE" or b.params.get("TYPE", "ELEMENT").upper() != "ELEMENT":
+            continue
+        if b.lines and all(len(_ids(l)) < 2 for l in b.lines if l.strip()):
+            name = b.params.get("NAME", "").upper()
+            used = any(name in b2.header.upper() or any(name == t.upper() for l2 in b2.lines for t in _ids(l2))
+                       for b2 in readers)
+            if used:
+                report.manual("Surface %s has no face labels (S1..S6, SPOS, SNEG): add them for CalculiX." % name)
+            else:
+                b.keyword = "SURFACE_WITHOUT_FACES"
+                report.approximated("Surface %s has no face labels and is used only by keywords CalculiX does not "
+                                    "read: left out." % name)
+    return missing
 
 
 # --------------------------------------------------------------------------- flattening
@@ -355,6 +443,12 @@ def _translate(blocks, report):
             lines.append(header)
             lines.extend(data or ["U" if kw.startswith("NODE") else "S"])
             continue
+        if kw == "BOUNDARY" and not in_step and "FIXED" in b.params:
+            # FIXED holds the displacement reached so far; before any step that is simply zero
+            header = re.sub(r",\s*FIXED\b", "", header, flags=re.I)
+            b.header = header
+            report.approximated("*BOUNDARY, FIXED in the model data: written as a plain fixed boundary (zero "
+                                "displacement), which is what FIXED means before the first step.")
         if kw == "BOUNDARY":
             data = []
             for l in b.lines:
@@ -385,6 +479,13 @@ def _translate(blocks, report):
     if dropped:
         report.info("Abaqus/CAE housekeeping left out (not needed by CalculiX): " + summarize_counts(dropped))
     for kw, n in sorted(unknown.items()):
+        if kw == "SURFACE_WITHOUT_FACES":          # reported by _check_model
+            continue
+        if kw.startswith("INITIAL_CONDITIONS_"):
+            report.manual("*INITIAL CONDITIONS, TYPE=%s (%d x): not a CalculiX type, commented out. For an "
+                          "initial velocity use TYPE=VELOCITY with one line per direction (node set, dof, value)."
+                          % (kw[len("INITIAL_CONDITIONS_"):].replace("_", " "), n))
+            continue
         hint = {"CONTACT": "general contact: define *CONTACT PAIR for each pair of surfaces instead",
                 "CONTACT_INCLUSIONS": "general contact: use *CONTACT PAIR instead",
                 "DAMAGE_INITIATION": "damage models are not available; plasticity is kept",

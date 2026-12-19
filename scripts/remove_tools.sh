@@ -30,7 +30,7 @@ tool_paths() {   # $1 tool -> everything the installer created for it
         openfoam)    echo "$PREFIX/openfoam $PREFIX/envs/openfoam $BIN/openfoam" ;;
         paraview)    echo "$PREFIX/paraview $BIN/paraview $BIN/pvpython"; ls -d "$PREFIX"/ParaView-*-Linux-* 2>/dev/null ;;
         freecad)     echo "$PREFIX/freecad $BIN/freecad" ;;
-        gmsh)        echo "$PREFIX/gmsh $BIN/gmsh"; ls -d "$PREFIX"/gmsh-*-Linux64 2>/dev/null ;;
+        gmsh)        echo "$PREFIX/gmsh $BIN/gmsh"; ls -d "$PREFIX"/gmsh-*-Linux64 "$PREFIX"/gmsh-*-pypi 2>/dev/null ;;
         reports)     echo "$PREFIX/envs/reports" ;;
     esac
 }

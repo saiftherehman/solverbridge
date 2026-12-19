@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.3.0 (2026-12-19)
+
+Tested with real models: the CCSA vehicle models (Toyota Yaris, Camry, Dodge
+RAM, Nissan Rogue, generic ADS vehicle), PAM-CRASH, Abaqus and Nastran decks written by a
+pre-processor, a Fluent mesh written by OpenFOAM and
+the OpenFOAM pitzDaily tutorial. Everything below came out of those tests.
+
+Changed
+- LS-DYNA: models with spot welds get `*CONTROL_UNITS` (OpenCourant needs it
+  to convert them), with the units worked out from the material densities.
+  The CCSA models went from about 2,800 starter errors to none.
+- LS-DYNA: blank lines inside a keyword are kept (they are cards with default
+  values); files placed with `*INCLUDE_TRANSFORM` are copied next to the deck.
+- LS-DYNA: keywords with a hyphen (`*MAT_BLATZ-KO_RUBBER`) are recognised as
+  supported instead of being commented out.
+- LS-DYNA: the report states the memory a large model needs, and the model
+  check is skipped when it would not fit in the free memory (measured: 11.6 GB
+  for the 2.7 million node Dodge RAM).
+- PAM-CRASH: part cards whose id and type run together (`       1SHELL`) are
+  read; before, their names and materials were lost.
+- PAM-CRASH: groups, fixed boundary conditions (BOUNC), initial velocities
+  (INVEL), automatic contacts (CNTAC 33, 34, 36) and node time history (THNOD)
+  are translated instead of left for manual work.
+- Abaqus: names CalculiX cannot read (such as `P1;TUBE`) are renamed
+  everywhere; `*BOUNDARY, FIXED` before the first step becomes a plain fixed
+  boundary; unknown initial-condition types and face-less surfaces that only
+  unread keywords use are commented out.
+- Abaqus and Nastran: materials that properties use but the deck does not
+  define get a marked placeholder (steel, mm-t-s); decks without a step or
+  `SOL` get a normal modes analysis, or statics when the deck has loads.
+- Nastran: case control written before `BEGIN BULK` without `CEND` is read as
+  case control; placeholder reals always carry a decimal point (MYSTRAN
+  refuses them otherwise).
+- STAR-CD / PROSTAR meshes (.vrt, .cel, .bnd) are converted to OpenFOAM with
+  star4ToFoam. STAR-CCM+ .ccm files still need libccmio; the report explains
+  the export to use instead.
+- CFD meshes: the report gives the converted mesh size in metres instead of a
+  general units note.
+- Fluent: meshes one cell thick are recognised as 2D and their front and back
+  patches set to `empty`.
+- Documents: modes at about 0 Hz are reported as rigid-body motion (a missing
+  support or an unconnected part).
+- Run page: a warning before an OpenCourant run that may not fit in the free
+  memory; OpenFOAM cases show the folder name and whether the run can stop
+  early on convergence.
+- PAM-CRASH: shell thicknesses from PART cards, elastic materials (types 1,
+  101) and elasto-plastic shells (type 103, table or Krupkowski hardening) are
+  translated; type 103 becomes `*MAT_PIECEWISE_LINEAR_PLASTICITY`. A converted
+  tube crash model runs to the end (energy error 4.4 %, within the warning
+  limit; the original LS-DYNA deck gives 0.1 %, the difference comes from the
+  contacts being set up as two automatic contacts after translation).
+- README and introduction: why a Linux distribution is recommended.
+- Gmsh: when gmsh.info does not answer, the official Gmsh wheel from PyPI is
+  downloaded and installed instead (same program, version 5.0.0 at present).
+
 ## 0.2.0 (2026-12-19)
 
 Added
