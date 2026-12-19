@@ -200,7 +200,13 @@ variants in one go. Each variant is one of:
 - **a run from this session.**
 
 Each variant gets a short name; the first is the reference. Pick the
-documents to make (deck, PDF, Word, CSV) in the same window. The documents
+documents to make (deck, PDF, Word, CSV) in the same window.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/compare-dark.png">
+  <img src="assets/screenshots/compare-light.png" width="560" alt="Compare variants: two existing results and one model to run, with the document options">
+</picture>
+ The documents
 show a key results table with the change of each variant in percent, plots
 with all variants overlaid, and pictures side by side on one colour scale.
 They go to `comparison_<date-time>/` in the folder you choose; without one, in
@@ -262,7 +268,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
 | `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
-| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is) |
+| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is), `doc_libs.py` (which Python can make the documents) |
 | `scripts/reports/` | Documents, run in the reports environment: `make_documents.py` (command), `extract.py` (results per solver), `collect.py` (one run or a comparison), `deck.py`, `pdf.py`, `word.py`, `plots.py`, `pictures.py` with `pv_render.py` (ParaView pictures), `environment.txt` (pinned libraries) |
 | `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
@@ -312,6 +318,14 @@ Everything is installed into `~/solverbridge`, downloads go to
   size, view direction and deformation scale at the top of
   `scripts/reports/pv_render.py`.
 - **Versions of the document libraries:** `scripts/reports/environment.txt`.
+  Which library each document type needs: `NEEDS` in
+  `scripts/runner/doc_libs.py`.
+- **Where older setups are looked for** (besides PATH and the folders earlier
+  installs recorded): `KNOWN_SETUPS` and `SHELL_START_FILES` at the top of
+  the find section in `scripts/runner/solvers.py`.
+- **Logo and credit on the documents:** sizes in `deck.py` (`add_logo`,
+  `add_credit`), `pdf.py` and `word.py` in `scripts/reports/`; the credit
+  line is `CREDIT_TEXT` in `scripts/reports/collect.py`.
 - **PDFs:** rebuild them from the HTML after editing a guide, for example
   `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
 
