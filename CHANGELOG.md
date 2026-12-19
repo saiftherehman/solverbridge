@@ -2,6 +2,13 @@
 
 ## 0.4.0 (2026-12-19)
 
+Fixed
+- Started from the applications menu, the app did not find solvers from an
+  older setup (it gets no PATH from ~/.bashrc), so the Run page asked to
+  install OpenCourant although OpenRadioss was there. Solvers are now also
+  looked up in older setups: folders recorded by earlier installs, the alias
+  files the shell start files load, and the usual install folders.
+
 Added
 - Documents use the libraries the computer already has: the Result documents
   tool or the system's Python, whichever can make more. The dialog shows what

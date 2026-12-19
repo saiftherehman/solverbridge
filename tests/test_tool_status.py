@@ -24,6 +24,12 @@ class ToolStatus(unittest.TestCase):
         old_path = os.environ.get("PATH", "")
         os.environ["PATH"] = self.other
         self.addCleanup(os.environ.__setitem__, "PATH", old_path)
+        old_home = os.environ.get("HOME")
+        os.environ["HOME"] = os.path.join(self.dir, "home")      # no setups from the real home folder
+        self.addCleanup(os.environ.__setitem__, "HOME", old_home)
+        import solvers
+        solvers._setups = None
+        self.addCleanup(setattr, solvers, "_setups", None)
 
     def command(self, folder, name):
         path = os.path.join(folder, name)

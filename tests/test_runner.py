@@ -35,6 +35,17 @@ class Folder(unittest.TestCase):
         old_path = os.environ.get("PATH", "")
         os.environ["PATH"] = self.bin            # no solver from the real PATH
         self.addCleanup(os.environ.__setitem__, "PATH", old_path)
+        # nor from older setups in the real home folder
+        for key, value in (("HOME", os.path.join(self.dir, "home")), ("XDG_CONFIG_HOME", None)):
+            old = os.environ.get(key)
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+            self.addCleanup(lambda k=key, o=old: os.environ.__setitem__(k, o) if o is not None
+                            else os.environ.pop(k, None))
+        solvers._setups = None
+        self.addCleanup(setattr, solvers, "_setups", None)
 
     def write(self, name, text):
         path = os.path.join(self.dir, name)
@@ -217,3 +228,26 @@ class Monitors(Folder):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OtherSetups(Folder):
+    """Started from the desktop menu, the app has no PATH from ~/.bashrc; it must still find older setups."""
+
+    def test_alias_file_loaded_by_bashrc(self):
+        ccx = self.write("old_setup/envs/calculix/bin/ccx", "#!/bin/sh\n")
+        os.chmod(ccx, 0o755)
+        radioss = self.write("old_setup/bin/openradioss", "#!/bin/sh\n")
+        os.chmod(radioss, 0o755)
+        aliases = self.write("old_setup/free_solvers_aliases.sh",
+                             'export PATH="%s/old_setup/bin:$PATH"\nalias ccx=\'%s\'\n' % (self.dir, ccx))
+        self.write("home/.bashrc", '[ -f "%s" ] && source "%s"    # free FE tools\n' % (aliases, aliases))
+        install = os.path.join(self.dir, "solverbridge")
+        self.assertEqual(solvers.find_command(("ccx",), install), ccx)
+        self.assertEqual(solvers.find_command(("opencourant", "openradioss"), install), radioss)
+        self.assertIsNone(solvers.find_command(("mystran",), install))
+
+    def test_folders_recorded_by_earlier_installs(self):
+        tool = self.write("elsewhere/bin/mystran", "#!/bin/sh\n")
+        os.chmod(tool, 0o755)
+        self.write("home/.config/solverbridge/locations", "install|%s/elsewhere\n" % self.dir)
+        self.assertEqual(solvers.find_command(("mystran",), os.path.join(self.dir, "x")), tool)

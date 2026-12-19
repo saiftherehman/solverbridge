@@ -139,7 +139,11 @@ The **Run a simulation** page picks the free solver from the file:
 | Nastran `.bdf`, `.dat`, `.nas` | MYSTRAN |
 | OpenFOAM case folder (with `system/controlDict`) | OpenFOAM |
 
-If that solver is not installed, the page says so and offers to install it.
+Solvers are found automatically wherever they already are: SolverBridge's
+install folder, PATH, and older setups on the computer (folders recorded by
+earlier installs, and the alias files `~/.bashrc` loads), also when the app
+is started from the applications menu, which does not get a terminal's PATH.
+Only if a solver is nowhere does the page say so and offer to install it.
 PAM-CRASH, Fluent, STAR-CCM+ and Abaqus decks with Parts have to be
 converted first; the page sends you to **Convert a model**, and after a
 conversion **Run the converted model** brings you back.
