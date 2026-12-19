@@ -16,7 +16,11 @@ DEFAULT_DOWNLOAD_DIR="$DEFAULT_INSTALL_DIR/downloads"
 # the application itself (installed by setup.sh, removed by uninstall.sh)
 APP_NAME="solverbridge"
 APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_NAME"
-DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_NAME.desktop"
+# the window's application id; GNOME matches the window to the menu entry (and shows the
+# logo in the overview) through it, so the .desktop file is named after it
+APP_ID="io.github.saiftherehman.SolverBridge"
+DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_ID.desktop"
+OLD_DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_NAME.desktop"   # name before 0.4.0
 LAUNCHER="$HOME/.local/bin/$APP_NAME"
 SYMBOLIC_ICON="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/symbolic/apps/$APP_NAME-symbolic.svg"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP_NAME"

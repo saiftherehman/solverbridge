@@ -120,9 +120,9 @@ class RunPage(Gtk.Box):
         title = Gtk.Label(label="Run a simulation", xalign=0)
         title.get_style_context().add_class("big")
         intro = Gtk.Label(xalign=0, wrap=True, label=(
-            "Choose a model file (or an OpenFOAM case folder). SolverBridge picks the free solver that reads it, "
-            "runs it and shows the progress. Results stay next to the model; the run log, ParaView files and "
-            "documents go to a <name>_results folder beside it."))
+            "Choose a model and SolverBridge picks the free solver that reads it, runs it and shows the progress. "
+            "Results stay next to the model; the run log, ParaView files and documents go to a <name>_results "
+            "folder beside it."))
         self.pack_start(title, False, False, 0)
         self.pack_start(intro, False, False, 0)
         self.pack_start(self.build_chooser(), False, False, 0)
@@ -150,8 +150,13 @@ class RunPage(Gtk.Box):
         self.file_button.add_filter(models)
         self.file_button.add_filter(everything)
         self.file_button.connect("file-set", lambda b: self.load(b.get_filename()))
-        case_button = Gtk.Button(label="OpenFOAM case folder")
+        case_button = Gtk.Button(label="Choose a folder")
+        case_button.set_tooltip_text("OpenFOAM models are case folders (with system/controlDict), not single files")
         case_button.connect("clicked", self.on_choose_case)
+        kinds = Gtk.Label(xalign=0, wrap=True, label=(
+            "A model file: LS-DYNA .k/.key or Radioss _0000.rad (OpenCourant), .inp (CalculiX), Nastran "
+            ".bdf/.dat (MYSTRAN). An OpenFOAM model is a case folder: pick it with Choose a folder."))
+        kinds.get_style_context().add_class("dim-label")
         self.solver_label = Gtk.Label(label="choose a model", xalign=0, wrap=True)
         self.solver_label.get_style_context().add_class("dim-label")
         self.threads_spin = Gtk.SpinButton.new_with_range(1, os.cpu_count() or 1, 1)
@@ -168,6 +173,8 @@ class RunPage(Gtk.Box):
             grid.attach(Gtk.Label(label=text, xalign=0), 0, row, 1, 1)
             grid.attach(widget, 1, row, 1, 1)
         grid.attach(case_button, 2, 0, 1, 1)
+        grid.insert_row(1)
+        grid.attach(kinds, 1, 1, 2, 1)
         box.pack_start(grid, False, False, 0)
 
         # the reason a model cannot run, with the way out (install the solver / convert first)
