@@ -9,6 +9,9 @@
 #   ./setup.sh --convert <model> [--to <solver>] [--check]
 #                            converts a LS-DYNA, Abaqus, Nastran, PAM-CRASH or
 #                            Fluent model to a free solver (see docs)
+#   ./setup.sh --documents <run.json> [more run.json] [options]
+#                            documents of a finished run, or a comparison of
+#                            2 to 4 runs (options: make_documents.py --help)
 #   ./setup.sh --remove <tool>...   removes single installed tools again
 #   ./setup.sh --uninstall   removes the app, and the tools if you want
 #
@@ -24,6 +27,10 @@ source "$HERE/select_tools.sh"
 case "$1" in
     --list)      exec bash "$HERE/download_free_solvers.sh" --list ;;
     --convert)   shift; exec python3 "$HERE/converter/convert_model.py" "$@" ;;
+    --documents) shift
+                 PY="${INSTALL_PREFIX:-$DEFAULT_INSTALL_DIR}/envs/reports/bin/python"
+                 [ -x "$PY" ] || { echo "The Result documents tool is not installed: solverbridge reports"; exit 1; }
+                 exec "$PY" "$HERE/reports/make_documents.py" "$@" ;;
     --remove)    shift; exec bash "$HERE/remove_tools.sh" "$@" ;;
     --uninstall) shift; exec bash "$HERE/uninstall.sh" "$@" ;;
 esac

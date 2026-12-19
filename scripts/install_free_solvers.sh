@@ -13,7 +13,7 @@
 #          bash install_free_solvers.sh gmsh ccx        (selected tools; tracks and tools can be mixed)
 #          bash install_free_solvers.sh --list          (show tracks and tools)
 # Other download folder: DOWNLOAD_DIR=/path bash install_free_solvers.sh
-# Tools:   opencourant ccx mystran openfoam paraview freecad gmsh miniforge
+# Tools:   opencourant ccx mystran openfoam paraview freecad gmsh reports miniforge
 #          (opencourant is the continuation of OpenRadioss; "openradioss" is still accepted)
 # The graphical installer solverbridge_gui.py runs this script and the download script.
 #
@@ -377,6 +377,9 @@ if want freecad; then
 fi
 
 # ---------------------------------------------------------------- Gmsh
+# Gmsh: the gmsh.info build. Where the system lacks libGLU (minimal desktops),
+# libGLU.so.1 is taken from conda-forge into gmsh/syslibs and bin/gmsh becomes
+# a wrapper that loads it (31 MB download, nothing changed on the system)
 if want gmsh; then
     step gmsh "Gmsh (mesher)"
     f=$(first "$DL/gmsh-*Linux64*.tgz")
@@ -384,14 +387,57 @@ if want gmsh; then
     elif ! gzip -t "$f" 2>/dev/null; then fail "Gmsh (archive incomplete)"
     else
         top=$(tar tzf "$f" | head -1 | cut -d/ -f1)
-        rm -rf "$PREFIX/$top"; tar xzf "$f" -C "$PREFIX"
-        if [ -x "$PREFIX/$top/bin/gmsh" ]; then
-            ln -sfn "$PREFIX/$top" "$PREFIX/gmsh"; ln -sf "$PREFIX/$top/bin/gmsh" "$BIN/gmsh"
-            ok "Gmsh -> $PREFIX/$top"
-            add_alias gmsh "$PREFIX/gmsh/bin/gmsh" "gmsh [part.step]" "Gmsh mesher: STEP/IGES geometry -> tet/hex mesh (.msh, .inp, .unv, .bdf)"
+        # an empty or "." top folder would make the rm below delete the whole install folder
+        if [ -z "$top" ] || [ "$top" = . ] || [ "$top" = .. ]; then
+            fail "Gmsh (unexpected archive layout)"
         else
-            fail "Gmsh (bin/gmsh not found)"
+            rm -rf "${PREFIX:?}/$top"; tar xzf "$f" -C "$PREFIX"
+            exe="$PREFIX/$top/bin/gmsh"
+            if [ -x "$exe" ]; then
+                ln -sfn "$PREFIX/$top" "$PREFIX/gmsh"
+                if missing_libs "$exe" | grep -q libGLU && [ -x "$CONDA" ]; then
+                    echo "  libGLU is missing here -> taking it from conda-forge"
+                    glu="$PREFIX/envs/glu-download"
+                    mkdir -p "$PREFIX/$top/syslibs"
+                    conda_run create -y -q -p "$glu" -c conda-forge --override-channels libglu > "$LOGDIR/gmsh_libglu.log" 2>&1 \
+                        && cp -L "$glu/lib/libGLU.so.1" "$PREFIX/$top/syslibs/"
+                    rm -rf "$glu"
+                fi
+                rm -f "$BIN/gmsh"
+                if [ -f "$PREFIX/$top/syslibs/libGLU.so.1" ]; then
+                    printf '#!/bin/bash\nexport LD_LIBRARY_PATH="%s:$LD_LIBRARY_PATH"\nexec "%s" "$@"\n' \
+                        "$PREFIX/gmsh/syslibs" "$PREFIX/gmsh/bin/gmsh" > "$BIN/gmsh"
+                    chmod +x "$BIN/gmsh"
+                else
+                    ln -sf "$PREFIX/gmsh/bin/gmsh" "$BIN/gmsh"
+                fi
+                if "$BIN/gmsh" --version > /dev/null 2>&1; then
+                    ok "Gmsh -> $PREFIX/$top"
+                    add_alias gmsh "$BIN/gmsh" "gmsh [part.step]" "Gmsh mesher: STEP/IGES geometry -> tet/hex mesh (.msh, .inp, .unv, .bdf)"
+                else
+                    fail "Gmsh installed but does not start (missing: $(missing_libs "$exe" | awk '{print $1}' | tr '\n' ' '); Ubuntu: sudo apt install libglu1-mesa, RHEL: sudo dnf install mesa-libGLU)"
+                fi
+            else
+                fail "Gmsh (bin/gmsh not found)"
+            fi
         fi
+    fi
+fi
+
+# ---------------------------------------------------------------- Result documents
+# Python libraries for the documents the Run page makes (slide deck, PDF, Word,
+# plots). Pinned versions; the list is in scripts/reports/environment.txt.
+if want reports; then
+    step reports "Result documents (python-pptx, python-docx, reportlab, matplotlib)"
+    env="$PREFIX/envs/reports"
+    if [ ! -x "$CONDA" ]; then
+        skip "Result documents (Miniforge is needed and not installed)"
+    elif conda_run create -y -q -p "$env" -c conda-forge --override-channels \
+            --file "$HERE/reports/environment.txt" > "$LOGDIR/reports_conda.log" 2>&1 \
+         && "$env/bin/python" -c "import pptx, docx, reportlab, matplotlib" 2>> "$LOGDIR/reports_conda.log"; then
+        ok "Result documents -> $env"
+    else
+        fail "Result documents (see $LOGDIR/reports_conda.log)"
     fi
 fi
 
@@ -408,7 +454,7 @@ merge() {   # $1 registry file, rest = new lines
 }
 merge "$REG_ALIAS" "${ALIAS_LINES[@]}"
 merge "$REG_STAT" "${SUMMARY[@]}"
-ORDER="miniforge opencourant ccx mystran openfoam paraview freecad gmsh help"
+ORDER="miniforge opencourant ccx mystran openfoam paraview freecad gmsh reports help"
 sorted() { for t in $ORDER; do grep "^$t|" "$1"; done; }
 mapfile -t ALIAS_LINES < <(sorted "$REG_ALIAS")
 mapfile -t SUMMARY < <(sorted "$REG_STAT" | cut -d'|' -f2-)

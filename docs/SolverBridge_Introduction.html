@@ -222,6 +222,17 @@
 </table>
 <div class="note">A converted model is only as good as the features both solvers share. A mesh always converts; materials, contacts and load cases convert where the free solver has the same feature. Read the report before trusting the results, and compare with a known result where you can.</div>
 
+<h2>Running a simulation</h2>
+<p>The <b>Run a simulation</b> page starts a model in the free solver that reads it: LS-DYNA <code>.k</code>/<code>.key</code> and Radioss <code>_0000.rad</code> in OpenCourant, CalculiX <code>.inp</code> in CalculiX, Nastran <code>.bdf</code> in MYSTRAN, and OpenFOAM case folders in OpenFOAM. When the solver is not installed, or the file has to be converted first (PAM-CRASH, Fluent, Abaqus decks with Parts), the page says so and offers the way there.</p>
+<p>Runs wait in a queue and start one after another. While a run goes the page shows what the solver reports: simulated time, time step, energy error and added mass for OpenCourant; step, increment and residuals for CalculiX; the current phase for MYSTRAN; residuals for OpenFOAM. It warns when the energy error grows fast or residuals start to rise. <b>Stop</b> asks OpenCourant and OpenFOAM to end cleanly and write their results; <b>Force stop</b> ends any solver at once.</p>
+<p>The solver writes its results next to the model, as it would from the terminal. SolverBridge keeps its own files in a <code>&lt;name&gt;_results</code> folder beside it: the full solver output, a run summary (<code>run.json</code>), the files for ParaView and the documents. <b>Open results</b> converts what ParaView cannot read directly (OpenCourant animation files, CalculiX <code>.frd</code>) and opens it.</p>
+<div class="note">The number of threads starts at the number of real cores. On a 4-core laptop with hyperthreading, a small crash model took 23 s on 4 threads and 59 s on 8.</div>
+
+<h2>Result documents and comparisons</h2>
+<p>After a run, SolverBridge asks whether to make documents of the results. Choose any of a slide deck (<code>.pptx</code>), a PDF report, a Word report (<code>.docx</code>) and the data as CSV files. They contain the run summary, the key results, plots (energies, residuals, frequencies) and, when ParaView is installed, pictures of the model. A company slide template (<code>.pptx</code> or <code>.potx</code>) and your name, email, company and project are optional; without them the documents are still complete.</p>
+<p>Switch on <b>Compare this run with other runs</b> to put 2 to 4 variants of a model in one set of documents, for example three wall thicknesses. The first variant is the reference: the key results table shows the change of each other variant in percent, plots overlay the variants and the pictures are placed side by side on the same colour scale.</p>
+<p>The documents need the <b>Result documents</b> tool (Install tools page). It is a separate Python environment of about 550 MB with python-pptx, python-docx, reportlab and matplotlib. The same documents can be made in the terminal with <code>make_documents.py</code> (see the README).</p>
+
 <h2>Which input deck for which free solver</h2>
 <table>
 <tr><th>Input deck</th><th>Free solver</th><th>Command (alias)</th><th>Post-processing</th></tr>

@@ -10,7 +10,9 @@ It sets up free alternatives to LS-DYNA, PAM-CRASH, Abaqus, Nastran and
 commercial CFD codes: CalculiX, MYSTRAN, OpenCourant (formerly OpenRadioss),
 OpenFOAM, FreeCAD, Gmsh and ParaView. It also converts existing models from
 those commercial formats, so the many freely available LS-DYNA, Abaqus or
-Nastran models can run in a free solver.
+Nastran models can run in a free solver. Then it runs them, shows the
+solver's progress, and makes a slide deck, PDF and Word report of the
+results, for one run or as a comparison of up to four variants.
 
 ![The installer window](assets/screenshot.png)
 
@@ -23,6 +25,10 @@ Nastran models can run in a free solver.
 | `crash` | Crash, impact and drop tests | OpenCourant, Gmsh, ParaView |
 | `cfd` | Fluid flow and heat transfer | OpenFOAM, FreeCAD, Gmsh, ParaView |
 | `all` | Everything, in the order design, nvh, crash, cfd | all of the above |
+
+Every track also ticks **Result documents** (the libraries for the slide
+deck, PDF and Word report, about 550 MB). Untick it if you don't need
+documents.
 
 Each track comes with a five-step learning path, shown in the window and in
 `docs/SolverBridge_Introduction.html`.
@@ -87,6 +93,66 @@ there because a conversion is only as good as the features both solvers
 share: a mesh always converts, but materials, contacts and load cases only
 where the free solver has the same feature.
 
+## Running a simulation
+
+The **Run a simulation** page picks the free solver from the file:
+
+| Model | Solver |
+|---|---|
+| LS-DYNA `.k`, `.key`, Radioss `_0000.rad` | OpenCourant |
+| CalculiX or Abaqus-style `.inp` (no Parts) | CalculiX |
+| Nastran `.bdf`, `.dat`, `.nas` | MYSTRAN |
+| OpenFOAM case folder (with `system/controlDict`) | OpenFOAM |
+
+If that solver is not installed, the page says so and offers to install it.
+PAM-CRASH, Fluent, STAR-CCM+ and Abaqus decks with Parts have to be
+converted first; the page sends you to **Convert a model**, and after a
+conversion **Run the converted model** brings you back.
+
+Runs wait in a queue and start one after another. While a run goes the page
+shows progress, time left, the solver's own numbers (energy error and added
+mass, increments, residuals) with a live plot, and warnings such as a fast
+growing energy error or rising residuals. **Stop** asks OpenCourant (through
+`<name>_0001.ctl`) and OpenFOAM (`stopAt writeNow`, put back afterwards) to
+end cleanly and write results; **Force stop** ends any solver at once.
+
+The solver writes its results next to the model, as in the terminal.
+SolverBridge's own files go to `<name>_results/` beside the model: the full
+solver output (`solver.log`), the run summary (`run.json`), VTK files for
+ParaView (`vtk/`) and the documents (`documents/`). **Open results** converts
+OpenCourant animation files and CalculiX `.frd` results to VTK and opens them
+in ParaView.
+
+The thread count starts at the number of real cores. On a 4-core laptop with
+hyperthreading, a small crash model took 23 s on 4 threads, 29 s on 2 and
+59 s on 8.
+
+## Result documents and comparisons
+
+When a run ends, the page asks whether to make documents. Pick any of a slide
+deck (`.pptx`), a PDF report, a Word report (`.docx`) and CSV files. An own
+slide template (`.pptx` or `.potx`) and name, email, company and project
+are optional; without them the documents are made without those fields.
+
+**Compare this run with other runs** puts 2 to 4 runs (from this session, or
+earlier ones through their `run.json`) in one set of documents. Each variant
+gets a short name; the first is the reference. The documents show a key
+results table with the change of each variant in percent, plots with all
+variants overlaid, and pictures side by side on one colour scale. They go to
+`comparison_<date-time>/` next to the first model.
+
+The same in the terminal:
+
+```bash
+solverbridge --documents beam_results/run.json --name "Your Name" --formats pptx,pdf
+solverbridge --documents t1_results/run.json t2_results/run.json \
+    --label "t = 1.0 mm" --label "t = 1.5 mm" --template company.potx
+```
+
+Pictures of the model need ParaView (rendered in the background with
+`pvbatch`). MYSTRAN writes nothing ParaView can open, so its documents have
+tables and plots only.
+
 ## Requirements
 
 - Linux x86-64: Ubuntu 22.04 or newer, RHEL / Rocky / CentOS 8 or newer
@@ -96,7 +162,7 @@ where the free solver has the same feature.
   `sudo dnf install python3-gobject gtk3` (RHEL)
 - Disk space, downloads included: about 4 GB for `crash`, 8 to 10 GB for the
   other tracks, about 15 GB for everything (ParaView, FreeCAD and Miniforge
-  are the largest)
+  are the largest), plus about 550 MB for Result documents
 
 Everything is installed into `~/solverbridge`, downloads go to
 `~/solverbridge/downloads`. Interrupted downloads resume when you start again.
@@ -113,6 +179,10 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/remove_tools.sh` | Removes single installed tools and updates the command list |
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
+| `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
+| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView) |
+| `scripts/reports/` | Documents, run in the reports environment: `make_documents.py` (command), `extract.py` (results per solver), `collect.py` (one run or a comparison), `deck.py`, `pdf.py`, `word.py`, `plots.py`, `pictures.py` with `pv_render.py` (ParaView pictures), `environment.txt` (pinned libraries) |
+| `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by the scripts and the window: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
@@ -146,8 +216,28 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **OpenFOAM source:** the installer uses a system install
   (`/usr/lib/openfoam`, `/opt/openfoam*`) if found, then an Apptainer image
   from the download script, then conda-forge.
+- **Warnings during a run** (energy error, added mass, cut-backs, rising
+  residuals): the limits at the top of `scripts/runner/monitors.py`.
+- **A new solver on the Run page:** a `Solver` entry and the format rule in
+  `scripts/runner/solvers.py`, a `Monitor` in `monitors.py`, and an extract
+  function in `scripts/reports/extract.py`.
+- **Look of the documents:** colours and margins at the top of
+  `scripts/reports/deck.py` and `pdf.py`, plot colours in `plots.py`, picture
+  size, view direction and deformation scale at the top of
+  `scripts/reports/pv_render.py`.
+- **Versions of the document libraries:** `scripts/reports/environment.txt`.
 - **PDFs:** rebuild them from the HTML after editing a guide, for example
   `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
+
+## Tests
+
+```bash
+python3 -m unittest discover tests                              # solver logic and result readers
+~/solverbridge/envs/reports/bin/python -m unittest discover tests   # also the documents
+```
+
+With the system Python the document tests are skipped, since python-pptx and
+the other libraries live in the reports environment.
 
 ## Licence
 
@@ -155,5 +245,6 @@ SolverBridge is released under the MIT licence (see `LICENSE`).
 
 Every tool installed here is free and open source (CalculiX GPL-2.0,
 MYSTRAN, OpenCourant AGPL-3.0, OpenFOAM GPL-3.0, FreeCAD LGPL, Gmsh GPL,
-ParaView BSD). Each tool keeps its own licence; this project only downloads
+ParaView BSD). The document libraries are MIT (python-pptx, python-docx),
+BSD (reportlab) and PSF-based (matplotlib). Each tool keeps its own licence; this project only downloads
 and installs them from their official sources.

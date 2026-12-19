@@ -1,0 +1,32 @@
+ >> MYSTRAN BEGIN  : 12/19/2026 at 11:18: 2.848. The input file is:
+ >> LINK  0 BEGIN
+  0/DETERMINE ARRAY SIZES - CASE CONTROL                            11:18: 2.853
+  0/DETERMINE ARRAY SIZES - BULK DATA                               11:18: 2.854
+  0/READ EXEC CONTROL DECK                                          11:18: 2.857
+  0/ALLOCATE MEMORY FOR SOME MODEL DATA ARRAYS                      11:18: 2.858
+  0/READ CASE CONTROL DECK                                          11:18: 2.858
+  0/READ BULK DATA DECK                                             11:18: 2.860
+  0/SORT AND CHECK ELEMENTS                                         11:18: 2.863
+  0/ELEM PROCESSOR                                                  11:18: 2.864
+  0/GRID PROCESSOR                                                  11:18: 2.865
+  0/CHECK THAT ALL GRIDS FOR ELEMS EXIST                            11:18: 2.866
+  0/GRID SEQUENCE PROCESSOR                                         11:18: 2.867
+  0/SUBCASE PROCESSOR                                               11:18: 2.867
+  0/GRID/ELEMENT CONNECTION TABLE                                   11:18: 2.867
+  0/DOF PROCESSOR                                                   11:18: 2.867
+  0/CONM2 PROCESSOR #1                                              11:18: 2.868
+  0/ALLOCATE MEMORY FOR RBGLOBAL ARRAY                              11:18: 2.869
+  0/GRID POINT WEIGHT GENERATOR                                     11:18: 2.869
+  0/CONM2 PROCESSOR #2                                              11:18: 2.870
+  0/ALLOCATE MEM FOR ELEM AND GRID TEMP ARRAYS                      11:18: 2.870
+  0/ALLOCATE MEMORY FOR ELEM PRESSURE DATA ARRAYS                   11:18: 2.870
+ >> LINK  0 END
+ >> LINK  1 BEGIN
+  1/ALLOCATE DOF TABLES                                             11:18: 2.870
+  1/ALLOCATE MEMORY FOR SYS_LOAD ARRAY                              11:18: 2.870
+  1/FORCE/MOMENT PROCESSOR                                          11:18: 2.870
+  1/ALLOCATE MEMORY FOR THERMAL LOAD ARRAYS                         11:18: 2.871
+  1/CALCULATE ESTIMATE OF MASS MATRIX SIZE                          11:18: 2.871
+  1/ALLOCATE MEM FOR EMSKEY, EMSCOL, EMSPNT, EMS                    11:18: 2.872
+ Check ERR output file for        2 warning messages
+ MYSTRAN terminated normally. Total CPU time =  1.15E-02 seconds

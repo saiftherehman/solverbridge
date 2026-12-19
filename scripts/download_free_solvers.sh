@@ -194,6 +194,9 @@ if want openfoam; then
     fi
 fi
 
+# Result documents: nothing to download, the installer takes them from conda-forge
+want reports && progress dl-none reports
+
 wait
 echo "--------------------------------------------------------------------"
 

@@ -1,0 +1,17 @@
+
+ >> LINK  9 BEGIN
+
+
+
+ OUTPUT FOR SUBCASE        1
+ 1 BAR WITH END LOADS AND WITH NONZERO I12                                                                                                                                                                                                                       
+
+                                                       D I S P L A C E M E N T S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+            101        0  0.0           0.0           0.0           0.0           0.0           0.0         
+            201        0  0.0           9.571054E-04 -1.692070E-03  0.0           2.443554E-04  1.443918E-04
+
+
+ OUTPUT FOR SUBCASE        1

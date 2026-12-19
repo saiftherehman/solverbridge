@@ -33,6 +33,7 @@ except (ImportError, ValueError):
 HERE = os.path.dirname(os.path.realpath(__file__))      # scripts/
 sys.path.insert(0, HERE)
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
+from run_page import RunPage                              # noqa: E402
 ROOT = os.path.dirname(HERE)                              # project folder
 TRACKS_FILE = os.path.join(ROOT, "tracks.conf")
 DOWNLOAD_SCRIPT = os.path.join(HERE, "download_free_solvers.sh")
@@ -54,6 +55,7 @@ CSS = b"""
 .state-fail { color: #c62828; }
 .state-run { color: #1f5fa8; }
 .log { font-family: monospace; font-size: 12px; }
+row:selected label { color: inherit; }
 """
 
 
@@ -168,16 +170,36 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(self.build_choose_page(), "choose")
         self.stack.add_named(self.build_progress_page(), "progress")
-        # two sections, switched in the title bar: installing tools and converting models
-        sections = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-        sections.add_titled(self.stack, "install", "Install tools")
-        sections.add_titled(ConvertPage(lambda: self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR),
-                            "convert", "Convert a model")
-        header.set_custom_title(Gtk.StackSwitcher(stack=sections))
-        self.add(sections)
-        self.connect("destroy", lambda *_: self.stop_process())
+        # three sections, switched in the title bar
+        install_dir = lambda: self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR   # noqa: E731
+        self.sections = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self.run_page = RunPage(install_dir, self.show_install_tool, self.show_convert)
+        self.convert_page = ConvertPage(install_dir, self.show_run)
+        self.sections.add_titled(self.stack, "install", "Install tools")
+        self.sections.add_titled(self.convert_page, "convert", "Convert a model")
+        self.sections.add_titled(self.run_page, "run", "Run a simulation")
+        header.set_custom_title(Gtk.StackSwitcher(stack=self.sections))
+        self.add(self.sections)
+        self.connect("destroy", lambda *_: (self.stop_process(), self.run_page.shutdown()))
 
         self.track_list.select_row(self.track_list.get_row_at_index(0))
+
+    # ------------------------------------------------------------ moving between sections
+    def show_install_tool(self, tool_id):
+        """Install tools page with this tool ticked (the Run page found it missing)."""
+        if self.proc is None:
+            self.stack.set_visible_child_name("choose")
+            if tool_id in self.tool_checks:
+                self.tool_checks[tool_id].set_active(True)
+        self.sections.set_visible_child_name("install")
+
+    def show_convert(self, path):
+        self.convert_page.set_model(path)
+        self.sections.set_visible_child_name("convert")
+
+    def show_run(self, path):
+        self.run_page.load(path)
+        self.sections.set_visible_child_name("run")
 
     # ------------------------------------------------------------ choose page
     def build_choose_page(self):

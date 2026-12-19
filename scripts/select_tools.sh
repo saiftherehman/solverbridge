@@ -43,7 +43,8 @@ resolve_tools() {
             echo "Unknown track or tool: $a" >&2; list_choices >&2; return 1
         fi
     done
-    [[ " $picked " =~ \ (ccx|mystran|openfoam)\  ]] && picked+=" miniforge"
+    # (gmsh: conda-forge supplies libGLU where the system lacks it)
+    [[ " $picked " =~ \ (ccx|mystran|openfoam|reports|gmsh)\  ]] && picked+=" miniforge"
     # OpenCourant needs libquadmath; conda provides it where the system lacks it
     if [[ " $picked " == *" opencourant "* ]] && ! ldconfig -p 2>/dev/null | grep -q libquadmath.so.0; then
         picked+=" miniforge"

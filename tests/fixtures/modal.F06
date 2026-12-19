@@ -1,0 +1,15 @@
+ CANTILEVER MODES                                                                                                                                                                                                                                                
+
+
+                                            R E A L   E I G E N V A L U E S
+    MODE  EXTRACTION      EIGENVALUE           RADIANS              CYCLES            GENERALIZED         GENERALIZED        
+   NUMBER   ORDER                                                                        MASS              STIFFNESS
+
+        1       1        2.730714E+03        5.225624E+01        8.316839E+00        1.000000E+00        2.730714E+03
+        2       2        2.730714E+03        5.225624E+01        8.316839E+00        1.000000E+00        2.730714E+03
+        3       3        1.048724E+05        3.238401E+02        5.154075E+01        1.000000E+00        1.048724E+05
+        4       4        1.048724E+05        3.238401E+02        5.154075E+01        1.000000E+00        1.048724E+05
+
+
+
+ >> LINK  4 END
