@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+
+Changed
+- The installer is now Python (`scripts/installer/`, standard library only)
+  instead of the two bash scripts `download_free_solvers.sh` and
+  `install_free_solvers.sh`, the first step towards Windows and macOS
+  versions. Same tools, folders, commands, alias file and progress in the
+  window; checked side by side with the old scripts on a real install.
+  Terminal use: `python3 scripts/installer/download.py <track>` and
+  `python3 scripts/installer/install.py <track>`, or `./setup.sh <track>` as before.
+- `curl` is no longer needed; Python 3.6 or newer is.
+
+Fixed
+- A short network or DNS hiccup while looking up a download no longer
+  counts as "not available": page lookups are tried three times.
+- Zip archives are checked so no file can land outside its folder, and only
+  web addresses are downloaded.
+
 ## 0.5.0 (2026-12-19)
 
 Added

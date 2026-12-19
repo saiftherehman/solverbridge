@@ -2,7 +2,7 @@
 """Graphical installer for the free FE and CFD tools.
 
 Pick a learning track (or single tools), then the window runs
-download_free_solvers.sh and install_free_solvers.sh and shows the progress
+installer/download.py and installer/install.py and shows the progress
 of every tool. Tracks and tools come from tracks.conf, so the window and the
 scripts always offer the same choices.
 
@@ -27,24 +27,25 @@ try:
 except (ImportError, ValueError):
     sys.exit("GTK 3 for Python is missing. Ubuntu: sudo apt install python3-gi gir1.2-gtk-3.0\n"
              "RHEL: sudo dnf install python3-gobject gtk3\n"
-             "The scripts work without it: bash download_free_solvers.sh <track>; "
-             "bash install_free_solvers.sh <track>")
+             "The installer works without it: solverbridge <track>")
 
 HERE = os.path.dirname(os.path.realpath(__file__))      # scripts/
 sys.path.insert(0, HERE)
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
 from run_page import RunPage                              # noqa: E402  (also puts runner/ on the path)
 from tool_status import installed_tools, tool_status     # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "installer"))
+import catalog                                            # noqa: E402
+import platforms                                          # noqa: E402
 ROOT = os.path.dirname(HERE)                              # project folder
-TRACKS_FILE = os.path.join(ROOT, "tracks.conf")
-DOWNLOAD_SCRIPT = os.path.join(HERE, "download_free_solvers.sh")
-INSTALL_SCRIPT = os.path.join(HERE, "install_free_solvers.sh")
+DOWNLOAD_SCRIPT = os.path.join(HERE, "installer", "download.py")
+INSTALL_SCRIPT = os.path.join(HERE, "installer", "install.py")
 UNINSTALL_SCRIPT = os.path.join(HERE, "uninstall.sh")
 REMOVE_SCRIPT = os.path.join(HERE, "remove_tools.sh")
 INTRO_GUIDE = os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")
 LOGO = os.path.join(ROOT, "assets", "logo.svg")
 POLL_MS = 500                    # how often download sizes are refreshed
-APP_ID = "io.github.saiftherehman.SolverBridge"   # same as APP_ID in select_tools.sh (menu entry name)
+APP_ID = platforms.APP_ID       # the menu entry is named after it
 
 # Miniforge is not in tracks.conf: the scripts add it when a tool needs it
 HELPER_TOOLS = {"miniforge": ("Miniforge", "conda package manager, needed by the chosen tools")}
@@ -66,50 +67,8 @@ STATE_COLORS = {"light": {"ok": "#2e7d32", "fail": "#c62828", "run": "#1f5fa8"},
 
 
 # --------------------------------------------------------------------------- data
-def read_tracks():
-    """Return (tools, tracks) from tracks.conf.
-
-    tools:  {id: (name, description)} in file order
-    tracks: list of dicts with id, title, tools, summary, steps
-    """
-    tools, tracks, by_id = {}, [], {}
-    with open(TRACKS_FILE) as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = line.split("|")
-            if parts[0] == "tool":
-                tools[parts[1]] = (parts[2], parts[3])
-            elif parts[0] == "track":
-                track = {"id": parts[1], "title": parts[2], "tools": parts[3].split(),
-                         "summary": parts[4], "steps": []}
-                tracks.append(track)
-                by_id[track["id"]] = track
-            elif parts[0] == "learn" and parts[1] in by_id:
-                by_id[parts[1]]["steps"].append(parts[2])
-    return tools, tracks
-
-
-def resolve_tools(selection):
-    """Ask select_tools.sh for the final tool list (adds Miniforge when needed)."""
-    cmd = 'HERE="$1"; shift; source "$HERE/select_tools.sh"; resolve_tools "$@"'
-    out = subprocess.check_output(["bash", "-c", cmd, "resolve", HERE] + selection,
-                                  universal_newlines=True)
-    return out.split()
-
-
-def default_dirs():
-    """Default download and install folders, as set in select_tools.sh."""
-    cmd = 'HERE="$1"; source "$HERE/select_tools.sh"; echo "$DEFAULT_DOWNLOAD_DIR"; echo "$DEFAULT_INSTALL_DIR"'
-    out = subprocess.check_output(["bash", "-c", cmd, "dirs", HERE], universal_newlines=True)
-    return out.splitlines()[:2]
-
-
-DEFAULT_DOWNLOAD_DIR, DEFAULT_INSTALL_DIR = default_dirs()
-# the same environment variables as the scripts override the defaults
-DEFAULT_DOWNLOAD_DIR = os.environ.get("DOWNLOAD_DIR") or DEFAULT_DOWNLOAD_DIR
-DEFAULT_INSTALL_DIR = os.environ.get("INSTALL_PREFIX") or DEFAULT_INSTALL_DIR
+read_tracks = catalog.read      # (tools {id: (name, description)}, tracks [dicts])
+DEFAULT_DOWNLOAD_DIR, DEFAULT_INSTALL_DIR = platforms.download_dir(), platforms.install_dir()
 
 
 def human_mb(n):
@@ -474,8 +433,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
             if not selection:
                 return
         try:
-            tool_ids = resolve_tools(selection)
-        except (OSError, subprocess.CalledProcessError) as err:
+            tool_ids = catalog.resolve(selection)
+        except (OSError, catalog.UnknownChoice) as err:
             self.show_error("Could not read the tool list: %s" % err)
             return
         self.download_dir = self.download_entry.get_text().strip() or DEFAULT_DOWNLOAD_DIR
@@ -498,9 +457,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
     def run_script(self, script, args):
         env = dict(os.environ, FS_PROGRESS="1", DOWNLOAD_DIR=self.download_dir,
                    INSTALL_PREFIX=self.install_dir)
-        self.append_log("$ bash %s %s\n" % (os.path.basename(script), " ".join(args)))
+        program = [sys.executable] if script.endswith(".py") else ["bash"]
+        self.append_log("$ %s %s %s\n" % (os.path.basename(program[0]), os.path.basename(script), " ".join(args)))
         # own process group, so Stop also ends the parallel downloads
-        self.proc = subprocess.Popen(["bash", script] + args, env=env,
+        self.proc = subprocess.Popen(program + [script] + args, env=env,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      universal_newlines=True, bufsize=1, preexec_fn=os.setsid)
         threading.Thread(target=self.read_output, args=(self.proc,), daemon=True).start()

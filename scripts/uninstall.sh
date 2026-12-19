@@ -66,7 +66,7 @@ if [ -z "$KEEP_TOOLS" ]; then
             remove_dir "$d"
         fi
     done
-    # the line install_free_solvers.sh added to ~/.bashrc (backup kept)
+    # the line the installer added to ~/.bashrc (backup kept)
     # (free_solvers_aliases.sh: the name used by versions before SolverBridge)
     BASHRC_LINE='(solverbridge|free_solvers)_aliases.sh" ] && source'
     if grep -qE "$BASHRC_LINE" "$HOME/.bashrc" 2>/dev/null; then

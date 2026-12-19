@@ -1,5 +1,5 @@
 # Libraries for the result documents (conda-forge, installed by
-# install_free_solvers.sh into <install folder>/envs/reports).
+# the installer (scripts/installer/recipes.py) into <install folder>/envs/reports).
 # Versions checked on conda-forge 2026-12-19.
 python=3.13
 python-pptx=1.0.2

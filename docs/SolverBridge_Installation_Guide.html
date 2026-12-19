@@ -52,11 +52,11 @@ solverbridge --remove openfoam    # remove single tools again
 solverbridge --uninstall          # remove the app, and the tools if you want
 
 # the two steps separately, or single tools:
-bash scripts/download_free_solvers.sh gmsh paraview
-bash scripts/install_free_solvers.sh gmsh paraview
+python3 scripts/installer/download.py gmsh paraview
+python3 scripts/installer/install.py gmsh paraview
 # other locations:  DOWNLOAD_DIR=/path  INSTALL_PREFIX=/opt/fea  ./setup.sh cfd</code></pre>
-<p>The tracks and their tools are listed in the Introduction and defined in <code>tracks.conf</code>. The window runs the same two scripts and shows the download and install progress of every tool; it needs PyGObject with GTK 3, which desktop installs of Ubuntu and RHEL already have.</p>
-<p>Both scripts can be started from any folder. The downloads run in parallel and resume after an interruption. The installer needs no root rights and runs on Ubuntu and RHEL/CentOS. It checks each download (zip/gzip test, and the FreeCAD SHA256 when the release has one) before installing. It adds a single line to <code>~/.bashrc</code> that loads the aliases in every new terminal. On older systems it takes CalculiX and the Fortran compiler for MYSTRAN from conda-forge through Miniforge, which needs internet during installation. For OpenFOAM it uses a system install if there is one, otherwise the Apptainer image from the download script, otherwise conda-forge (see section 4). The manual steps below show what the scripts do, in case something needs to be done by hand.</p>
+<p>The tracks and their tools are listed in the Introduction and defined in <code>tracks.conf</code>. The window runs the same two steps and shows the download and install progress of every tool; it needs PyGObject with GTK 3, which desktop installs of Ubuntu and RHEL already have.</p>
+<p>Both steps can be started from any folder and need only Python 3 (no extra packages). The downloads run in parallel and resume after an interruption. The installer needs no root rights and runs on Ubuntu and RHEL/CentOS. It checks each download (zip/gzip test, and the FreeCAD SHA256 when the release has one) before installing. It adds a single line to <code>~/.bashrc</code> that loads the aliases in every new terminal. On older systems it takes CalculiX and the Fortran compiler for MYSTRAN from conda-forge through Miniforge, which needs internet during installation. For OpenFOAM it uses a system install if there is one, otherwise the Apptainer image from the download step, otherwise conda-forge (see section 4). The manual steps below show what the installer does, in case something needs to be done by hand.</p>
 
 <h2>Overview and download links</h2>
 <table>
