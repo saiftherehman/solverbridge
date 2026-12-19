@@ -1,0 +1,72 @@
+"""Where each tool is on this computer, for the Install tools page.
+
+A tool counts as installed when SolverBridge's own status file says so. Tools
+installed some other way (an older setup, the distribution's packages) are
+found through their commands on PATH and shown as "elsewhere", so the
+Install page agrees with the Run page, which uses them too. A found program
+whose libraries are missing is reported as not starting.
+"""
+
+import os
+import shutil
+import subprocess
+
+from solvers import find_command
+
+# tool id (tracks.conf) -> commands that show it is there
+TOOL_COMMANDS = {
+    "opencourant": ("opencourant", "openradioss"),
+    "ccx": ("ccx",),
+    "mystran": ("mystran",),
+    "openfoam": ("openfoam", "simpleFoam"),
+    "paraview": ("paraview",),
+    "freecad": ("freecad", "FreeCAD"),
+    "gmsh": ("gmsh",),
+}
+LDD_TIMEOUT = 5                  # seconds
+
+
+class Status:
+    def __init__(self, state, path=None, missing=()):
+        self.state = state            # "installed", "elsewhere", "broken" or "missing"
+        self.path = path              # the command found, for elsewhere and broken
+        self.missing = list(missing)  # libraries a broken program cannot find
+
+
+def installed_tools(install_dir):
+    """Tools the install folder's status file lists as installed."""
+    registry = os.path.join(install_dir, ".status_registry")
+    try:
+        with open(registry) as f:
+            return {line.split("|")[0] for line in f if "|OK" in line}
+    except OSError:
+        return set()
+
+
+def missing_libraries(path):
+    """Libraries the dynamic loader cannot find for an ELF program (empty for scripts)."""
+    real = os.path.realpath(path)
+    try:
+        with open(real, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                return []
+        ldd = shutil.which("ldd")
+        if not ldd:
+            return []
+        out = subprocess.run([ldd, real], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             universal_newlines=True, timeout=LDD_TIMEOUT).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return sorted({line.split()[0] for line in out.splitlines() if "not found" in line})
+
+
+def tool_status(tool_id, install_dir, installed=None):
+    installed = installed_tools(install_dir) if installed is None else installed
+    if tool_id in installed:
+        return Status("installed")
+    commands = TOOL_COMMANDS.get(tool_id)
+    path = find_command(commands, install_dir) if commands else None
+    if not path:
+        return Status("missing")
+    missing = missing_libraries(path)
+    return Status("broken" if missing else "elsewhere", path, missing)

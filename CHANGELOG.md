@@ -3,6 +3,10 @@
 ## 0.4.0 (2026-12-19)
 
 Changed
+- Install tools: tools installed outside SolverBridge (an older setup, the
+  distribution's packages) are marked "elsewhere", and found programs that
+  cannot start (missing libraries, checked with ldd) "won't start". Before,
+  the Install page showed them as not installed while the Run page used them.
 - README: new screenshots of all three pages, shown in light or dark to match
   the reader's GitHub theme; the quick start covers converting and running,
   the terminal commands include --convert and --documents, and updating is

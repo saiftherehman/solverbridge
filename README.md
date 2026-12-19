@@ -51,7 +51,9 @@ folder can be deleted afterwards.
 The window has three pages, switched at the top:
 
 1. **Install tools:** pick a learning track (or single tools), press
-   **Download and install** and follow the progress per tool. When it is
+   **Download and install** and follow the progress per tool. Tools already
+   on the computer from another setup are marked *elsewhere* (or *won't
+   start* when their libraries are missing). When it is
    finished, open a new terminal and type `sb_help` to see the installed
    commands. **Remove** next to a tool removes it again; **Uninstall**
    (bottom left) removes everything.
@@ -251,8 +253,9 @@ Everything is installed into `~/solverbridge`, downloads go to
   are at the top of `scripts/download_free_solvers.sh`.
 - **A tool's install steps:** each tool has its own section in
   `scripts/install_free_solvers.sh`, marked by a `# ----- <tool>` line. A new
-  tool also needs a `tool|...` line in `tracks.conf` and its paths in
-  `scripts/remove_tools.sh`.
+  tool also needs a `tool|...` line in `tracks.conf`, its paths in
+  `scripts/remove_tools.sh` and its commands in `TOOL_COMMANDS` in
+  `scripts/runner/tool_status.py` (how the Install page finds it).
 - **Conversions:** the table `TARGETS` in `scripts/converter/convert_model.py`
   maps each format to its target solvers and converter module. A new
   conversion is one module with a `convert(path, out_dir, report,
