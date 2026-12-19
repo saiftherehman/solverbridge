@@ -3,44 +3,6 @@
 ## 0.4.0 (2026-12-19)
 
 Added
-- Documents: an optional logo (PNG, JPG, or SVG converted to PNG) on the title
-  page and small in the footer of every slide and page; `--logo` in the
-  terminal.
-- Documents: an optional credit, off by default: a small "Made with
-  SolverBridge" line with its icon on the title page; `--credit`.
-
-Fixed
-- After installing the Result documents tool, the documents that waited for it
-  were only made when the install was started from the documents question,
-  and the app kept saying the libraries were missing until it was restarted
-  (it remembered an earlier check). The libraries are now checked fresh each
-  time, and any finished installation that brings them makes the waiting
-  documents and returns to the Run page.
-
-Changed
-- Installing skips tools that are already on the computer and work (in the
-  window after one question listing what is skipped and what is installed,
-  in the terminal with a SKIPPED line; `--reinstall` installs anyway). Tools
-  that won't start, are only partly there, or are the older OpenRadioss are
-  installed.
-- OpenCourant is preferred wherever it is found; OpenRadioss is used only
-  when there is no OpenCourant, and the Run page says so. The Install page
-  marks OpenRadioss as "older here".
-
-Fixed
-- Started from the applications menu, the app did not find solvers from an
-  older setup (it gets no PATH from ~/.bashrc), so the Run page asked to
-  install OpenCourant although OpenRadioss was there. Solvers are now also
-  looked up in older setups: folders recorded by earlier installs, the alias
-  files the shell start files load, and the usual install folders.
-
-Added
-- Documents use the libraries the computer already has: the Result documents
-  tool or the system's Python, whichever can make more. The dialog shows what
-  each document type still needs; on Make, SolverBridge offers to install the
-  tool or to make what is possible now. Without matplotlib the documents are
-  made without plots and say so. The Install page shows Result documents as
-  elsewhere or partly here.
 - Run page: **Compare variants ...** sets up a comparison of 2 to 4 variants
   in one window. A variant can be existing results (a model with its results
   next to it, or a `<name>_results` folder; nothing is run again, also for
@@ -50,42 +12,63 @@ Added
 - Comparison documents go to the folder chosen in that window; without one,
   to the folder that holds all variants (also in subfolders), otherwise to the
   latest variant's folder. `make_documents.py --out` does the same.
-
-Fixed
-- "Yes, choose documents" jumped to the Install page when the Result
-  documents tool was missing, before the document types could be chosen. Now
-  the types are chosen first; a missing tool is installed on request and the
-  documents are made automatically afterwards, back on the Run page.
+- Documents: an optional logo (PNG, JPG, or SVG converted to PNG) on the title
+  page and small in the footer of every slide and page (`--logo`), and an
+  optional credit, off by default: a small "Made with SolverBridge" line with
+  its icon on the title page (`--credit`).
+- A one-colour icon (`assets/solverbridge-symbolic.svg`) is installed with the
+  app.
 
 Changed
-- Install tools: tools installed outside SolverBridge (an older setup, the
-  distribution's packages) are marked "elsewhere", and found programs that
-  cannot start (missing libraries, checked with ldd) "won't start". Before,
-  the Install page showed them as not installed while the Run page used them.
-- README: new screenshots of all three pages, shown in light or dark to match
-  the reader's GitHub theme; the quick start covers converting and running,
-  the terminal commands include --convert and --documents, and updating is
-  explained.
-- README: the licence of every tool and library in a table, checked against
-  their sources (MYSTRAN was missing; Gmsh 5 is now AGPL-3.0-or-later).
+- SolverBridge uses what is already on the computer:
+  - Solvers are found in its install folder, on PATH and in older setups
+    (folders recorded by earlier installs, the alias files the shell start
+    files load, the usual install folders). OpenCourant is preferred wherever
+    it is; OpenRadioss, its older name, is used only when there is no
+    OpenCourant, and the Run page says so.
+  - Install tools marks tools from elsewhere as "elsewhere", OpenRadioss as
+    "older here", and found programs that cannot start (missing libraries,
+    checked with ldd) as "won't start".
+  - Installing skips tools that are already there and work: in the window
+    after one question listing what is skipped and what is installed, in the
+    terminal with a SKIPPED line; `--reinstall` installs anyway. Tools that
+    won't start, are only partly there, or are the older OpenRadioss are
+    installed.
+  - Documents use the libraries of the Result documents tool or of the
+    system's Python, whichever can make more. The dialog shows what each
+    document type still needs; on Make, SolverBridge offers to install the
+    tool or to make what is possible now. Without matplotlib the documents
+    are made without plots and say so. Install tools shows Result documents
+    as elsewhere or partly here.
+- Run a simulation: the page says which model files each solver takes, and
+  the folder button is "Choose a folder" (OpenFOAM models are folders).
+- README: screenshots of all three pages in light and dark (GitHub shows the
+  one matching the reader's theme), a quick start covering converting and
+  running, the terminal commands with --convert and --documents, updating,
+  and a licence table for every tool and library (MYSTRAN was missing; Gmsh
+  5 is AGPL-3.0-or-later).
 - Gmsh from PyPI starts through Gmsh's own start script from the wheel, so
   SolverBridge's files contain no code that imports Gmsh.
 
 Fixed
-- Status colours (installed, running, failed) were made for a light window
-  and hard to read in dark mode. They now follow the theme: darker shades on
-  light, lighter shades on dark, both with WCAG AA contrast, and they switch
-  when the system mode changes while the window is open.
 - The window showed a generic icon in the GNOME overview: the window, the
   menu entry and its file name now share one id
   (`io.github.saiftherehman.SolverBridge`). Running `./setup.sh` again
   replaces the old menu entry.
-
-Changed
-- Run a simulation: the page says which model files each solver takes, and
-  the folder button is now "Choose a folder" (OpenFOAM models are folders).
-- A one-colour icon (`assets/solverbridge-symbolic.svg`) is installed with the
-  app.
+- Status colours (installed, running, failed) were made for a light window
+  and hard to read in dark mode. They now follow the theme, with WCAG AA
+  contrast in both, and switch when the system mode changes.
+- Started from the applications menu, the app did not find solvers of an
+  older setup (it gets no PATH from ~/.bashrc) and asked to install
+  OpenCourant although OpenRadioss was there.
+- "Yes, choose documents" jumped to the Install page when the document
+  libraries were missing, before the document types could be chosen.
+- After installing the Result documents tool, the waiting documents were only
+  made when the install was started from the documents question, and the app
+  said the libraries were missing until it was restarted (it remembered an
+  earlier check). The libraries are now checked fresh each time, and any
+  finished installation that brings them makes the waiting documents and
+  returns to the Run page.
 
 ## 0.3.0 (2026-12-19)
 
