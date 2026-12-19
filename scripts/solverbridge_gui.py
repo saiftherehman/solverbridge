@@ -201,8 +201,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.sections.set_visible_child_name("install")
 
     def install_only(self, tool_ids, when_done):
-        """Install just these tools (the Run page needs them), then call when_done and go back there.
-        False when another installation is running."""
+        """Install just these tools (the Run page needs them); when any installation ends, the Run
+        page's waiting documents are made (see on_script_end). False when another one is running."""
         if self.proc is not None:
             return False
         for tool_id, check in self.tool_checks.items():
@@ -559,6 +559,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
             else:
                 self.finish("Uninstall stopped with an error", "Open Details for the reason.")
         elif self.stopped:
+            self.after_install = None
             self.finish("Stopped", "Stopped by you. Downloads resume where they left off next time.")
         elif self.phase == "download":
             for state in self.states.values():
@@ -574,11 +575,12 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 elif state.inst == "waiting":
                     state.inst = "missing"
             failed = [s.name for s in self.states.values() if s.inst != "ok"]
-            if self.after_install:
-                done, self.after_install = self.after_install, None
+            self.after_install = None
+            if self.run_page.pending_documents:
+                # documents were waiting for their libraries: go back and make them
                 self.update_installed()
                 self.sections.set_visible_child_name("run")
-                GLib.idle_add(lambda: (done(), False)[1])
+                GLib.idle_add(lambda: (self.run_page.tool_installed(), False)[1])
             if returncode == 0 and not failed:
                 self.finish("Finished", "Everything is installed. Open a new terminal to use the commands.")
             elif failed:

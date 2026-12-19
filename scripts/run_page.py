@@ -754,13 +754,18 @@ class RunPage(Gtk.Box):
                 self.status.set_text("Another installation is running; make the documents when it has finished.")
 
     def tool_installed(self):
-        """Called by the window after an installation it started for this page."""
+        """Called by the window after any installation: documents waiting for their libraries are made."""
+        if not self.pending_documents:
+            return
         pending, self.pending_documents = self.pending_documents, None
-        libs = best_python(self.install_dir(), refresh=True)
-        if pending and libs.complete:
+        libs = best_python(self.install_dir())
+        if libs.complete:
+            self.status.set_text("Result documents installed; making your documents ...")
             self.make_documents(*pending, python=libs.python)
-        elif pending:
-            self.status.set_text("The Result documents tool could not be installed; see the Install tools page.")
+        else:
+            self.pending_documents = pending        # still waiting; a later installation may bring them
+            self.status.set_text("The document libraries are still incomplete (missing: %s); see the Install "
+                                 "tools page, Details." % ", ".join(libs.missing()))
 
     def make_documents(self, variants, options, job, python):
         argv = [python, MAKE_DOCUMENTS] + [path for path, _ in variants]

@@ -2,6 +2,14 @@
 
 ## 0.4.0 (2026-12-19)
 
+Fixed
+- After installing the Result documents tool, the documents that waited for it
+  were only made when the install was started from the documents question,
+  and the app kept saying the libraries were missing until it was restarted
+  (it remembered an earlier check). The libraries are now checked fresh each
+  time, and any finished installation that brings them makes the waiting
+  documents and returns to the Run page.
+
 Changed
 - Installing skips tools that are already on the computer and work (in the
   window after one question listing what is skipped and what is installed,
