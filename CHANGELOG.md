@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-19)
+
+Added
+- Run page, OpenCourant: a second live graph, the internal, kinetic and total
+  energy, read from the engine listing while it grows; a choice above the
+  graph switches between it and the energy error and added mass.
+
+Changed
+- The live graph's legend sits in the title row, clear of the curves.
+
 ## 0.4.0 (2026-12-19)
 
 Added

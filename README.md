@@ -156,7 +156,11 @@ conversion **Run the converted model** brings you back.
 Runs wait in a queue and start one after another. While a run goes the page
 shows progress, time left, the solver's own numbers (energy error and added
 mass, increments, residuals) with a live plot, and warnings such as a fast
-growing energy error or rising residuals. **Stop** asks OpenCourant (through
+growing energy error or rising residuals. The plot shows what the solver
+reports: energy error and added mass, or (chosen above the plot) the
+internal, kinetic and total energy for OpenCourant; residuals per iteration
+for CalculiX and OpenFOAM. MYSTRAN, a linear solver that finishes in
+moments, shows its current phase instead. **Stop** asks OpenCourant (through
 `<name>_0001.ctl`) and OpenFOAM (`stopAt writeNow`, put back afterwards) to
 end cleanly and write results; **Force stop** ends any solver at once.
 

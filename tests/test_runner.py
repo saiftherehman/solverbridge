@@ -268,3 +268,29 @@ class Preference(Folder):
         self.install("openradioss")
         found = solvers.find_command(("opencourant", "openradioss"), os.path.join(self.dir, "x"))
         self.assertTrue(solvers.older_name(found))
+
+
+class LiveEnergies(Folder):
+    """OpenCourant: energies read from the engine listing while it grows."""
+
+    HEADER = ("   CYCLE    TIME      TIME-STEP  ELEMENT          ERROR  I-ENERGY    K-ENERGY T  K-ENERGY R  "
+              "EXT-WORK     MAS.ERR     TOTAL MASS  MASS ADDED\n")
+    ROW = "%8d  %.4E  0.7314E-06 SHELL         33   0.0%%   %s      %s   %s       0.000       0.000      0.5047E-01   0.000    \n"
+
+    def test_energies_grow_with_the_listing(self):
+        listing = self.write("drop_0001.out", self.HEADER + self.ROW % (0, 0.0, "0.000", "0.2500E+07", "0.000")
+                             + "     ANIMATION FILE: dropA001 WRITTEN\n")
+        m = monitors.make_monitor("opencourant", os.path.join(self.dir, "drop.k"), 4)
+        m.poll()
+        self.assertEqual(m.energies["kinetic"], [(0.0, 2.5e6)])
+        with open(listing, "a") as f:
+            f.write(self.ROW % (100, 1e-4, "7186.", "0.2492E+07", "9.518"))
+            f.write("     300  0.2145E-03")                 # a line the engine is still writing
+        m.poll()
+        self.assertEqual(m.energies["internal"], [(0.0, 0.0), (1e-4, 7186.0)])
+        self.assertAlmostEqual(m.energies["total"][1][1], 7186.0 + 2.492e6 + 9.518)
+        self.assertEqual(list(m.views)[1], m.ENERGY_TITLE)
+
+    def test_other_solvers_have_one_view(self):
+        m = monitors.make_monitor("mystran", os.path.join(self.dir, "plate.bdf"), 1)
+        self.assertEqual(len(m.views), 1)

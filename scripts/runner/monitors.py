@@ -10,6 +10,7 @@ screen). A monitor then offers:
   fields     [(label, value)] shown as a small table
   warnings   texts shown in the warning list (each one once)
   series     {name: [(x, y)]} for the live plot; plot_title, plot_log say how
+  views      the graphs this solver offers, {title: (series, log scale)}, the main one first
 
 The formats were taken from real runs of OpenCourant 2026, CalculiX 2.23,
 MYSTRAN 19 and the OpenFOAM solver log layout (tests/test_runner.py).
@@ -21,6 +22,7 @@ import re
 from solvers import job_name, read_foam_entry
 
 NUM = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
+REAL = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"      # also "7186." as the engine listing writes it
 MAX_POINTS = 4000                 # per series; older points are thinned out
 
 # warning limits
@@ -62,8 +64,12 @@ class Monitor:
         if text not in self.warnings:
             self.warnings.append(text)
 
-    def add_point(self, name, x, y):
-        points = self.series.setdefault(name, [])
+    @property
+    def views(self):
+        return {self.plot_title: (self.series, self.plot_log)}
+
+    def add_point(self, name, x, y, series=None):
+        points = (self.series if series is None else series).setdefault(name, [])
         points.append((x, y))
         if len(points) > MAX_POINTS:
             del points[1::2]          # keep the shape, halve the count
@@ -81,11 +87,46 @@ class OpenCourantMonitor(Monitor):
     CYCLE = re.compile(r"NC=\s*(\d+)\s+T=\s*(%s)\s+DT=\s*(%s)\s+ERR=\s*(%s)%%\s+DM/M=\s*(%s)" % ((NUM,) * 4))
     ELAPSED = re.compile(r"ELAPSED TIME=\s*(%s)\s*s\s+REMAINING TIME=\s*(%s)\s*s" % (NUM, NUM))
 
+    ENERGY_TITLE = "Energies over simulated time (model units)"
+    # a row of the engine listing <name>_0001.out: cycle, time, time step, element type and id, error %,
+    # internal, kinetic (translation), kinetic (rotation), external work, ...
+    ENERGY_ROW = re.compile(r"^\s*(\d+)\s+(%s)\s+%s\s+[A-Z][A-Z0-9_]*\s+\d+\s+%s%%\s+(%s)\s+(%s)\s+(%s)\s+(%s)"
+                            % ((REAL,) * 7), re.M)
+
     def __init__(self, model, threads):
         Monitor.__init__(self, model, threads)
         self.end_time = None
         self.errors = []
+        self.energies = {}
+        self.listing_at = 0           # bytes of the engine listing read so far
         self.set("Threads", str(threads))
+
+    @property
+    def views(self):
+        views = {self.plot_title: (self.series, False)}
+        if self.energies:
+            views[self.ENERGY_TITLE] = (self.energies, False)
+        return views
+
+    def poll(self):
+        """Energies from the engine listing, which the engine extends while it runs."""
+        path = os.path.join(os.path.dirname(self.model), job_name(self.model) + "_0001.out")
+        try:
+            with open(path, errors="replace") as f:
+                f.seek(self.listing_at)
+                text = f.read()
+        except OSError:
+            return
+        end = text.rfind("\n") + 1               # a half-written last line is read next time
+        self.listing_at += len(text[:end].encode("utf-8", "replace"))
+        for row in self.ENERGY_ROW.finditer(text[:end]):
+            _cycle, t, internal, kinetic, rotation, external = row.groups()
+            t = float(t)
+            self.add_point("internal", t, float(internal), self.energies)
+            self.add_point("kinetic", t, float(kinetic) + float(rotation), self.energies)
+            self.add_point("total", t, float(internal) + float(kinetic) + float(rotation), self.energies)
+            if float(external):
+                self.add_point("external work", t, float(external), self.energies)
 
     def feed(self, line):
         if "OpenRadioss Starter" in line or "OpenCourant Starter" in line:
