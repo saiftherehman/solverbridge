@@ -4,7 +4,8 @@
 #   ./setup.sh               installs the app (menu entry "SolverBridge",
 #                            command solverbridge) and opens its window
 #   ./setup.sh <track>       the same in the terminal: download and install a
-#                            track (design, nvh, crash, cfd, all)
+#                            track (design, nvh, crash, cfd, all); tools already
+#                            on this computer are skipped (--reinstall: install anyway)
 #   ./setup.sh --list        shows the tracks and tools
 #   ./setup.sh --convert <model> [--to <solver>] [--check]
 #                            converts a LS-DYNA, Abaqus, Nastran, PAM-CRASH or
@@ -63,9 +64,18 @@ fi
 
 # ---- from here on we run from the installed app ------------------------------
 # terminal mode: download, then install the chosen tracks or tools
+# Tools already on this computer (installed earlier, or by another setup) are skipped
+# unless --reinstall is given.
 if [ $# -gt 0 ]; then
-    bash "$HERE/download_free_solvers.sh" "$@" || exit 1
-    exec bash "$HERE/install_free_solvers.sh" "$@"
+    REINSTALL=""; ARGS=()
+    for a in "$@"; do if [ "$a" = "--reinstall" ]; then REINSTALL=1; else ARGS+=("$a"); fi; done
+    WANT=$(resolve_tools "${ARGS[@]}") || exit 1
+    if [ -z "$REINSTALL" ]; then
+        WANT=$(python3 "$HERE/runner/tool_status.py" "${INSTALL_PREFIX:-$DEFAULT_INSTALL_DIR}" $WANT)
+        [ -z "$WANT" ] && { echo "Everything chosen is already on this computer."; exit 0; }
+    fi
+    bash "$HERE/download_free_solvers.sh" $WANT || exit 1
+    exec bash "$HERE/install_free_solvers.sh" $WANT
 fi
 
 # window mode: needs Python 3 with GTK 3 (PyGObject), standard on Linux desktops

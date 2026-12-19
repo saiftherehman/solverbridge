@@ -29,7 +29,7 @@ from results import prepare_view                    # noqa: E402
 from doc_libs import NEEDS, best_python              # noqa: E402
 from imports import NoResults, summary_for          # noqa: E402
 from solvers import (build_command, clean_up_after_run, detect_job, job_name,   # noqa: E402
-                     model_in_folder, physical_cores, request_clean_stop, results_dir, uses_threads)
+                     model_in_folder, older_name, physical_cores, request_clean_stop, results_dir, uses_threads)
 
 MAKE_DOCUMENTS = os.path.join(HERE, "reports", "make_documents.py")
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "solverbridge")
@@ -226,7 +226,10 @@ class RunPage(Gtk.Box):
         p = self.plan
         if p.solver:
             where = ": " + os.path.basename(p.model.rstrip(os.sep)) if os.path.isdir(p.model) else ""
-            self.solver_label.set_text("%s  (%s%s)" % (p.solver.name, p.format_name, where))
+            older = ("; runs with OpenRadioss, the older version found on this computer"
+                     if older_name(p.command) else "")
+            self.solver_label.set_text("%s  (%s%s)%s" % (p.solver.name, p.format_name, where, older))
+            self.solver_label.set_tooltip_text(p.command)
         else:
             self.solver_label.set_text(p.format_name or "no solver for this file")
         if p.ok and p.notice:

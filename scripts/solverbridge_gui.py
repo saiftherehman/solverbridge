@@ -369,6 +369,9 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 "installed": ("installed", "state-ok", "Installed by SolverBridge in %s" % install_dir),
                 "elsewhere": ("elsewhere", "dim-label", "Found at %s, installed outside SolverBridge. The Run page "
                               "uses it; install it here to keep all tools in one place." % status.path),
+                "older": ("older here", "dim-label", "Found OpenRadioss at %s, the older name of OpenCourant. "
+                          "The Run page uses it until OpenCourant is installed; installing gets you OpenCourant."
+                          % status.path),
                 "broken": ("won't start", "state-fail", "Found at %s, but it cannot start: missing %s. Install it "
                            "here to get a working copy." % (status.path, ", ".join(status.missing))),
                 "partial": ("partly here", "dim-label", "Some of its libraries are in %s; missing: %s. Documents "
@@ -382,12 +385,12 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 ctx.remove_class(c)
             ctx.add_class(css)
             self.remove_buttons[tool_id].set_visible(status.state == "installed")
-            if status.state in ("elsewhere", "broken") and tool_id != "reports":
+            if status.state in ("elsewhere", "older", "broken") and tool_id != "reports":
                 outside.append(os.path.dirname(os.path.dirname(status.path)))      # .../bin/ccx -> ...
         self.outside_note.set_visible(bool(outside))
         if outside:
             self.outside_note.set_text(
-                "Tools marked elsewhere or won't start were found in %s, outside the install folder below. "
+                "Tools marked elsewhere, older here or won't start were found in %s, outside the install folder below. "
                 "Hover over them for details. Install them here to manage them with SolverBridge."
                 % ", ".join(sorted(set(p.replace(os.path.expanduser("~"), "~") for p in outside))[:3]))
 
@@ -466,6 +469,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
     # ------------------------------------------------------------ running
     def on_start(self, _button):
         selection = self.selected_tools()
+        if self.after_install is None:              # asked for by the user, not by another page
+            selection = self.skip_present(selection)
+            if not selection:
+                return
         try:
             tool_ids = resolve_tools(selection)
         except (OSError, subprocess.CalledProcessError) as err:
@@ -589,6 +596,39 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.stop_button.hide()
         self.back_button.show()
         self.report_button.set_visible(bool(self.report_path and os.path.isfile(self.report_path)))
+
+    def skip_present(self, selection):
+        """Leave out tools that are already on this computer and work; ask once, with the
+        option to install them anyway. Returns the tools to install ([] to stop)."""
+        install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
+        done = installed_tools(install_dir)
+        statuses = {t: tool_status(t, install_dir, done) for t in selection}
+        here = [t for t in selection if statuses[t].state in ("installed", "elsewhere")]
+        if not here:
+            return selection
+        name = lambda t: self.tools[t][0]                                        # noqa: E731
+        why = {"older": "only the older OpenRadioss is here", "broken": "the one here won't start",
+               "partial": "only partly here", "missing": "not on this computer"}
+        rest = [t for t in selection if t not in here]
+        dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.QUESTION,
+                                   text="Some tools are already on this computer")
+        lines = ["Already here, skipped: " + ", ".join(name(t) for t in here) + "."]
+        if rest:
+            lines.append("To install: " + ", ".join("%s (%s)" % (name(t), why[statuses[t].state]) for t in rest) + ".")
+        dialog.format_secondary_text("\n\n".join(lines))
+        again = Gtk.CheckButton(label="Install the ones already here again anyway (SolverBridge's own copy)")
+        dialog.get_message_area().pack_start(again, False, False, 0)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                           "Install" if rest else "Nothing to install", Gtk.ResponseType.OK)
+        dialog.set_response_sensitive(Gtk.ResponseType.OK, bool(rest))
+        again.connect("toggled", lambda c: dialog.set_response_sensitive(Gtk.ResponseType.OK, bool(rest) or c.get_active()))
+        dialog.show_all()
+        answer = dialog.run()
+        reinstall = again.get_active()
+        dialog.destroy()
+        if answer != Gtk.ResponseType.OK:
+            return []
+        return selection if reinstall else rest
 
     def on_remove_tool(self, _button, tool_id):
         name = self.tools[tool_id][0]

@@ -251,3 +251,20 @@ class OtherSetups(Folder):
         os.chmod(tool, 0o755)
         self.write("home/.config/solverbridge/locations", "install|%s/elsewhere\n" % self.dir)
         self.assertEqual(solvers.find_command(("mystran",), os.path.join(self.dir, "x")), tool)
+
+
+class Preference(Folder):
+
+    def test_opencourant_anywhere_beats_openradioss_on_path(self):
+        self.install("openradioss")                                  # on PATH
+        newer = self.write("other/bin/opencourant", "#!/bin/sh\n")   # in another setup
+        os.chmod(newer, 0o755)
+        self.write("home/.config/solverbridge/locations", "install|%s/other\n" % self.dir)
+        found = solvers.find_command(("opencourant", "openradioss"), os.path.join(self.dir, "x"))
+        self.assertEqual(found, newer)
+        self.assertFalse(solvers.older_name(found))
+
+    def test_openradioss_when_it_is_all_there_is(self):
+        self.install("openradioss")
+        found = solvers.find_command(("opencourant", "openradioss"), os.path.join(self.dir, "x"))
+        self.assertTrue(solvers.older_name(found))

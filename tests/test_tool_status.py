@@ -45,9 +45,24 @@ class ToolStatus(unittest.TestCase):
         self.assertEqual(tool_status.tool_status("ccx", self.install).state, "installed")
 
     def test_found_elsewhere_on_path(self):
-        path = self.command(self.other, "openradioss")       # an old OpenRadioss setup counts for OpenCourant
-        status = tool_status.tool_status("opencourant", self.install)
+        path = self.command(self.other, "mystran")
+        status = tool_status.tool_status("mystran", self.install)
         self.assertEqual((status.state, status.path), ("elsewhere", path))
+
+    def test_old_openradioss_is_older_and_still_to_install(self):
+        self.command(self.other, "openradioss")
+        status = tool_status.tool_status("opencourant", self.install)
+        self.assertEqual(status.state, "older")
+        self.assertFalse(tool_status.present(status))
+
+    def test_skip_list_for_the_terminal(self):
+        import contextlib, io
+        self.command(self.other, "ccx")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            tool_status.main([self.install, "miniforge", "ccx", "openfoam"])
+        self.assertEqual(out.getvalue().split(), ["openfoam"])
+        self.assertIn("SKIPPED  ccx, already on this computer", err.getvalue())
 
     def test_found_but_not_starting(self):
         self.command(self.other, "gmsh")

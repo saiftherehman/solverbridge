@@ -115,17 +115,17 @@ def other_setups(refresh=False):
 
 
 def find_command(names, install_dir):
-    """Path of the first command found: <install_dir>/bin, PATH, then other setups on this computer."""
+    """Path of the first of names found anywhere: names are in order of preference (OpenCourant
+    before its older name OpenRadioss), and each is looked for in <install_dir>/bin, on PATH and
+    in other setups on this computer before the next name is tried."""
+    bins, commands = other_setups()
     for name in names:
         path = os.path.join(install_dir, "bin", name)
         if os.access(path, os.X_OK):
             return path
-    for name in names:
         path = shutil.which(name)
         if path:
             return path
-    bins, commands = other_setups()
-    for name in names:
         if name in commands:
             return commands[name]
         for folder in bins:
@@ -133,6 +133,11 @@ def find_command(names, install_dir):
             if os.access(path, os.X_OK) and not os.path.isdir(path):
                 return path
     return None
+
+
+def older_name(command):
+    """True when the command found is OpenRadioss, the older name of OpenCourant."""
+    return bool(command) and os.path.basename(command).startswith("openradioss")
 
 
 def openfoam_case(path):
