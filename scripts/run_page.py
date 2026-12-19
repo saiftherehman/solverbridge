@@ -456,6 +456,11 @@ class RunPage(Gtk.Box):
         self.plot = Gtk.DrawingArea()
         self.plot.set_size_request(-1, 200)
         self.plot.connect("draw", self.on_draw_plot)
+        # solvers with more than one graph (OpenCourant: energy error, energies) get a choice
+        self.view_combo = Gtk.ComboBoxText(halign=Gtk.Align.START, no_show_all=True)
+        self.view_combo.connect("changed", lambda c: (setattr(self, "view_choice", c.get_active_text()),
+                                                      self.plot.queue_draw()))
+        self.view_choice = None
         self.warnings_label = Gtk.Label(xalign=0, wrap=True, selectable=True)
         self.warnings_label.get_style_context().add_class("state-fail")
 
@@ -494,7 +499,7 @@ class RunPage(Gtk.Box):
 
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        for widget in (self.phase_label, self.progress, self.fields_grid, self.plot, self.warnings_label,
+        for widget in (self.phase_label, self.progress, self.fields_grid, self.view_combo, self.plot, self.warnings_label,
                        self.docs_bar, expander):
             inner.pack_start(widget, False, False, 0)
         scroll.add(inner)
@@ -558,6 +563,15 @@ class RunPage(Gtk.Box):
             self.fields_grid.get_child_at((i % 2) * 2 + 1, i // 2).set_text(str(value))
         self.warnings_label.set_text("\n".join("Warning: " + w for w in m.warnings))
         self.warnings_label.set_visible(bool(m.warnings))
+        views = list(m.views)
+        shown = [r[0] for r in self.view_combo.get_model()] if self.view_combo.get_model() else []
+        if views != shown:
+            choice = self.view_choice
+            self.view_combo.remove_all()
+            for title in views:
+                self.view_combo.append_text(title)
+            self.view_combo.set_active(views.index(choice) if choice in views else 0)
+        self.view_combo.set_visible(len(views) > 1)
         self.plot.set_visible(bool(m.series))
         self.plot.queue_draw()
 
@@ -577,16 +591,19 @@ class RunPage(Gtk.Box):
         job = self.shown
         if job is None or not job.monitor.series:
             return
-        m = job.monitor
+        views = job.monitor.views
+        title = self.view_choice if self.view_choice in views else next(iter(views))
+        data, log = views[title]
+        if not data:
+            return
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         fg = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
         left, right, top, bottom = 64, 12, 22, 24
-        log = m.plot_log
 
         def ty(v):
             return math.log10(v) if log else v
 
-        points = [(x, ty(y)) for s in m.series.values() for x, y in s if not log or y > 0]
+        points = [(x, ty(y)) for s in data.values() for x, y in s if not log or y > 0]
         if not points:
             return
         xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -612,7 +629,7 @@ class RunPage(Gtk.Box):
         cr.stroke()
         cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.8)
         cr.move_to(left, 14)
-        cr.show_text(m.plot_title)
+        cr.show_text(title)
         for y in (y0, (y0 + y1) / 2, y1):
             cr.move_to(4, py(y) + 4)
             cr.show_text(("%.0e" % 10 ** y) if log else ("%.3g" % y))
@@ -620,8 +637,10 @@ class RunPage(Gtk.Box):
             text = "%.4g" % x
             cr.move_to(min(px(x), w - right - 7 * len(text)), h - 6)
             cr.show_text(text)
-        legend_x = left + 8
-        for i, (name, series) in enumerate(sorted(m.series.items())):
+        # legend in the title row, right-aligned, so no curve runs through it
+        names = sorted(data)
+        legend_x = w - right - sum(14 + cr.text_extents(n).x_advance for n in names) + 14
+        for i, (name, series) in enumerate(sorted(data.items())):
             r, g, b = PLOT_COLORS[i % len(PLOT_COLORS)]
             cr.set_source_rgb(r, g, b)
             cr.set_line_width(1.5)
@@ -632,7 +651,7 @@ class RunPage(Gtk.Box):
                 (cr.move_to if first else cr.line_to)(px(x), py(ty(y)))
                 first = False
             cr.stroke()
-            cr.move_to(legend_x, top + 14)
+            cr.move_to(legend_x, 14)
             cr.show_text(name)
             legend_x += 14 + cr.text_extents(name).x_advance
 
