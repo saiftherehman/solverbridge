@@ -143,7 +143,7 @@ def main(args):
     logs = os.path.join(folder, "logs")
     platforms.use_folder("download", folder)
     os.makedirs(logs, exist_ok=True)
-    if "mystran" in want and not shutil.which("git"):
+    if "mystran" in want and not platforms.WINDOWS and not shutil.which("git"):
         say("note: git is missing, MYSTRAN source will be downloaded as zip instead")
 
     items = sources.download_list(want, say)
@@ -157,11 +157,11 @@ def main(args):
         workers.append(threading.Thread(target=download_file, args=(tool, name, url, folder, logs)))
         workers[-1].start()
         time.sleep(STAGGER)
-    if "mystran" in want:
+    if "mystran" in want and not platforms.WINDOWS:     # Windows: a ready-made program (sources.py)
         workers.append(threading.Thread(target=mystran_source, args=(folder, logs)))
         workers[-1].start()
     if "openfoam" in want:
-        if apptainer:
+        if apptainer and not platforms.WINDOWS:
             workers.append(threading.Thread(target=openfoam_image, args=(apptainer, folder, logs)))
             workers[-1].start()
         else:
@@ -188,7 +188,9 @@ def main(args):
     say("Not downloaded automatically (large or Windows-only):")
     say("  Salome-Meca / Code_Aster (about 6 GB container): https://www.code-aster.org  (Download section)")
     say("  PrePoMax (Windows CalculiX GUI):               https://prepomax.fs.um.si")
-    if "openfoam" in want and not apptainer:
+    if "openfoam" in want and platforms.WINDOWS:
+        say("  OpenFOAM: no Windows version; it runs in WSL (Windows Subsystem for Linux), see the guide")
+    elif "openfoam" in want and not apptainer:
         say("  OpenFOAM: no Apptainer/Singularity here, the installer takes it from conda-forge (needs internet)")
     say("Next: install.py %s" % " ".join(args))
     event("dl-finished", "all")

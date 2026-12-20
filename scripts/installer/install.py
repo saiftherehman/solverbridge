@@ -26,8 +26,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import catalog                   # noqa: E402
 import platforms                 # noqa: E402
-import recipes                   # noqa: E402
 from progress import event, say  # noqa: E402
+
+if platforms.WINDOWS:
+    import recipes_windows as recipes      # noqa: E402
+else:
+    import recipes                         # noqa: E402
 
 ORDER = ["miniforge", "opencourant", "ccx", "mystran", "openfoam", "paraview", "freecad", "gmsh", "reports", "help"]
 CONDA_TIMEOUT = 3600             # seconds for one conda create
@@ -47,7 +51,7 @@ class Installer:
         self.report_file = os.path.join(prefix, "SOLVERBRIDGE_COMMANDS.txt")
         self.reg_alias = os.path.join(prefix, ".alias_registry")
         self.reg_status = os.path.join(prefix, ".status_registry")
-        self.conda = os.path.join(prefix, "miniforge3", "bin", "conda")
+        self.windows = platforms.WINDOWS
         self.summary = []        # "tool|OK       text"
         self.aliases = []        # "tool|name|command|usage|description"
         self.current = ""
@@ -89,12 +93,16 @@ class Installer:
         found = sorted(glob.glob(os.path.join(glob.escape(self.dl), pattern)), key=key)
         return found[-1] if found else None
 
+    def env_python(self, env):
+        """The Python of a conda environment (or of Miniforge itself)."""
+        return os.path.join(env, "python.exe") if self.windows else os.path.join(env, "bin", "python")
+
     def has_conda(self):
-        return os.access(self.conda, os.X_OK)
+        return os.path.isfile(self.env_python(os.path.join(self.prefix, "miniforge3")))
 
     def conda_create(self, env, packages, log_name, extra=()):
         """conda create through Miniforge's own Python (works with very long install paths)."""
-        python = os.path.join(self.prefix, "miniforge3", "bin", "python")
+        python = self.env_python(os.path.join(self.prefix, "miniforge3"))
         cmd = [python, "-m", "conda", "create", "-y", "-q", "-p", env, "-c", "conda-forge"] + list(extra) + packages
         return self.run(cmd, log_name, timeout=CONDA_TIMEOUT)
 
@@ -120,15 +128,19 @@ class Installer:
         return [line.split()[0] for line in out.splitlines() if "not found" in line]
 
     def link(self, target, name):
-        """bin/<name> -> target (replacing what was there)."""
+        """bin/<name> -> target (replacing what was there); on Windows a <name>.cmd that runs it,
+        since links there need administrator rights."""
+        if self.windows:
+            self.script(name, '@"%s" %%*\r\n' % target)
+            return
         path = os.path.join(self.bin, name)
         if os.path.lexists(path):
             os.remove(path)
         os.symlink(target, path)
 
     def script(self, name, text):
-        """An executable wrapper script in bin/."""
-        path = os.path.join(self.bin, name)
+        """An executable wrapper script in bin/ (<name>.cmd on Windows)."""
+        path = os.path.join(self.bin, name + (".cmd" if self.windows else ""))
         if os.path.lexists(path):
             os.remove(path)
         with open(path, "w") as f:
@@ -158,6 +170,12 @@ class Installer:
         self.summary = [l.split("|", 1)[1] for l in ordered(merge(self.reg_status, self.summary))]
 
     def write_alias_file(self):
+        """Linux: the alias file, loaded from ~/.bashrc. Windows: every command is a .cmd file in
+        bin, so bin only has to be on the user's PATH."""
+        if self.windows:
+            if not os.environ.get("NO_BASHRC"):
+                platforms.add_to_user_path(self.bin)
+            return
         with open(self.aliases_file, "w") as f:
             f.write("# Aliases for the free FE / CFD tools - written by SolverBridge's installer\n")
             f.write('export PATH="%s:$PATH"\n' % self.bin)
@@ -184,9 +202,12 @@ class Installer:
         lines = ["FREE FE / CFD TOOLS - ALIASES", "=============================",
                  "Installed : %s  on  %s  (%s)" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                                                    socket.gethostname(), system),
-                 "Location  : %s" % self.prefix,
-                 "Alias file: %s  (loaded automatically by ~/.bashrc in every new terminal)" % self.aliases_file,
-                 "Activate now in an open terminal:  source %s" % self.aliases_file, ""]
+                 "Location  : %s" % self.prefix]
+        if self.windows:
+            lines += ["Commands  : %s  (on your PATH; open a new Command Prompt to use them)" % self.bin, ""]
+        else:
+            lines += ["Alias file: %s  (loaded automatically by ~/.bashrc in every new terminal)" % self.aliases_file,
+                      "Activate now in an open terminal:  source %s" % self.aliases_file, ""]
         for line in self.aliases:
             _tool, name, command, usage, what = line.split("|", 4)
             lines += [name, "    what : %s" % what, "    usage: %s" % usage, "    runs : %s" % command, ""]
@@ -236,7 +257,9 @@ def main(args):
             recipes.miniforge_alias(ins)
 
     ins.current = "help"
-    ins.alias("sb_help", "cat %s" % ins.report_file, "sb_help", "Show this alias overview")
+    if ins.windows:
+        ins.script("sb_help", '@type "%s"\r\n' % ins.report_file)
+    ins.alias("sb_help", ("type %s" if ins.windows else "cat %s") % ins.report_file, "sb_help", "Show this alias overview")
     ins.write_registries()
     ins.write_alias_file()
     ins.write_report()
@@ -246,7 +269,7 @@ def main(args):
         say(line)
     say("=" * 68)
     say("Alias overview : %s  (or type sb_help)" % ins.report_file)
-    say("Open a new terminal, or run:  source %s" % ins.aliases_file)
+    say("Open a new terminal" + ("" if ins.windows else ", or run:  source %s" % ins.aliases_file))
     event("inst-finished", "all", ins.report_file)
     return 0
 

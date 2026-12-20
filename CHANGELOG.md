@@ -12,11 +12,18 @@ Changed
   `python3 scripts/installer/install.py <track>`, or `./setup.sh <track>` as before.
 - `curl` is no longer needed; Python 3.6 or newer is.
 
+Added
+- Windows install steps (`scripts/installer/recipes_windows.py`): OpenCourant,
+  CalculiX, MYSTRAN, ParaView, FreeCAD, Gmsh, Miniforge and the document
+  libraries from their official Windows builds, each command as a `.cmd` file
+  in `<install folder>\bin` on the user's PATH. OpenFOAM is skipped (it runs
+  in WSL). Not yet tested on Windows itself.
+
 Fixed
 - A short network or DNS hiccup while looking up a download no longer
   counts as "not available": page lookups are tried three times.
 - Zip archives are checked so no file can land outside its folder, and only
-  web addresses are downloaded.
+  web addresses are downloaded. CalculiX now comes over HTTPS.
 
 ## 0.5.0 (2026-12-19)
 

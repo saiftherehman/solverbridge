@@ -561,7 +561,7 @@ def reports(ins):
     spec = os.path.join(ins.root, "scripts", "reports", "environment.txt")
     ok = ins.conda_create(env, [], "reports_conda.log", extra=["--override-channels", "--file", spec])
     if ok:
-        ok = ins.run([os.path.join(env, "bin", "python"), "-c", "import pptx, docx, reportlab, matplotlib"],
+        ok = ins.run([ins.env_python(env), "-c", "import pptx, docx, reportlab, matplotlib"],
                      "reports_check.log")
     if ok:
         ins.ok("Result documents -> %s" % env)

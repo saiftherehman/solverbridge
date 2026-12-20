@@ -267,7 +267,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `setup.sh` | Start here: installs the app, opens the window, or works in the terminal |
 | `tracks.conf` | The tools, the learning tracks and their learning steps |
 | `scripts/solverbridge_gui.py` | The installer window: runs the download and install steps and shows the progress per tool |
-| `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads) |
+| `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool on Linux), `recipes_windows.py` (the same for Windows), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads) |
 | `scripts/remove_tools.sh` | Removes single installed tools and updates the command list |
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
@@ -295,7 +295,8 @@ Everything is installed into `~/solverbridge`, downloads go to
   are at the top of `scripts/installer/sources.py`. Timeouts and retries are
   at the top of `scripts/installer/fetch.py`.
 - **A tool's install steps:** each tool has its own function in
-  `scripts/installer/recipes.py`, and its download in `download_list` in
+  `scripts/installer/recipes.py` (Linux) and `recipes_windows.py` (Windows),
+  and its download in `download_list` in
   `scripts/installer/sources.py`. A new tool also needs a `tool|...` line in
   `tracks.conf`, its name in `ORDER` in `scripts/installer/install.py`, its paths in
   `scripts/remove_tools.sh` and its commands in `TOOL_COMMANDS` in

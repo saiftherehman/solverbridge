@@ -8,11 +8,13 @@ added when a chosen tool needs conda.
 import os
 import subprocess
 
-from platforms import LINUX
+from platforms import LINUX, WINDOWS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 TRACKS_FILE = os.path.join(ROOT, "tracks.conf")
-NEEDS_CONDA = {"ccx", "mystran", "openfoam", "reports", "gmsh"}   # gmsh: conda supplies libGLU if needed
+# tools that may need conda: on Linux for CalculiX on older systems, compilers, OpenFOAM and
+# libGLU for Gmsh; on Windows only for the document libraries (the rest are ready-made programs)
+NEEDS_CONDA = {"reports"} if WINDOWS else {"ccx", "mystran", "openfoam", "reports", "gmsh"}
 HELPERS = ["miniforge"]
 
 

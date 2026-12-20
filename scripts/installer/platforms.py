@@ -74,5 +74,25 @@ def use_folder(kind, folder):
             f.write(entry + "\n")
 
 
+def add_to_user_path(folder):
+    """Windows: put folder on the user's PATH (no administrator rights needed) and tell open
+    programs, so new Command Prompts see it."""
+    import winreg
+    import ctypes
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
+                        winreg.KEY_READ | winreg.KEY_WRITE) as key:
+        try:
+            value, kind = winreg.QueryValueEx(key, "Path")
+        except FileNotFoundError:
+            value, kind = "", winreg.REG_EXPAND_SZ
+        parts = [p for p in value.split(";") if p]
+        if any(os.path.normcase(p.rstrip("\\")) == os.path.normcase(folder.rstrip("\\")) for p in parts):
+            return
+        winreg.SetValueEx(key, "Path", 0, kind, ";".join(parts + [folder]))
+    HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG = 0xFFFF, 0x1A, 0x2
+    ctypes.windll.user32.SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, "Environment",
+                                             SMTO_ABORTIFHUNG, 5000, None)
+
+
 def cpu_count():
     return os.cpu_count() or 4

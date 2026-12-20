@@ -22,6 +22,7 @@ import fetch                     # noqa: E402
 import install                   # noqa: E402
 import platforms                 # noqa: E402
 import recipes                   # noqa: E402
+import recipes_windows           # noqa: E402
 
 PAYLOAD = bytes(range(256)) * 400          # 100 KB test file
 
@@ -69,6 +70,15 @@ class Catalog(unittest.TestCase):
     def test_no_choice_means_everything(self):
         tools, _ = catalog.read()
         self.assertEqual(set(catalog.resolve([])), set(tools) | {"miniforge"})
+
+    def test_windows_needs_conda_for_documents_only(self):
+        import importlib
+        self.addCleanup(importlib.reload, catalog)
+        self.addCleanup(setattr, platforms, "WINDOWS", platforms.WINDOWS)
+        platforms.WINDOWS = True
+        importlib.reload(catalog)
+        self.assertNotIn("miniforge", catalog.resolve(["ccx", "gmsh", "mystran"]))
+        self.assertEqual(catalog.resolve(["reports"]), ["miniforge", "reports"])
 
     def test_unknown_choice(self):
         with self.assertRaises(catalog.UnknownChoice):
@@ -214,6 +224,90 @@ class Installing(unittest.TestCase):
     def test_missing_download_is_skipped(self):
         recipes.paraview(self.ins)
         self.assertIn("SKIPPED", self.ins.summary[-1])
+
+
+class WindowsRecipes(unittest.TestCase):
+    """The Windows steps' file layout and .cmd wrappers, checked on any system with fake
+    archives (whether the programs start is checked on Windows itself)."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.dl = os.path.join(self.dir, "downloads")
+        self.prefix = os.path.join(self.dir, "solverbridge")
+        for folder in (self.dl, os.path.join(self.prefix, "bin"), os.path.join(self.prefix, "install_logs")):
+            os.makedirs(folder)
+        self.ins = install.Installer([], self.dl, self.prefix)
+        self.ins.windows = True
+        self.addCleanup(setattr, recipes_windows, "_starts", recipes_windows._starts)
+        recipes_windows._starts = lambda cmd: "2.24"
+        quiet = contextlib.redirect_stdout(io.StringIO())
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
+
+    def zip(self, name, members):
+        with zipfile.ZipFile(os.path.join(self.dl, name), "w") as z:
+            for member in members:
+                z.writestr(member, "x")
+
+    def cmd(self, name):
+        with open(os.path.join(self.prefix, "bin", name + ".cmd"), newline="") as f:
+            return f.read()
+
+    def test_commands_are_cmd_files(self):
+        self.ins.link(r"C:\tools\ccx.exe", "ccx")
+        self.assertEqual(self.cmd("ccx"), '@"C:\\tools\\ccx.exe" %*\r\n')
+        self.assertFalse(os.path.lexists(os.path.join(self.prefix, "bin", "ccx")))
+
+    def test_opencourant(self):
+        self.zip("OpenCourant_win64.zip", ["OpenCourant/exec/starter_win64.exe", "OpenCourant/exec/engine_win64.exe"])
+        recipes_windows.opencourant(self.ins)
+        self.assertIn("OK", self.ins.summary[-1])
+        run = self.cmd("opencourant")
+        oc = os.path.join(self.prefix, "OpenCourant")
+        self.assertIn('"%s\\exec\\starter_win64.exe" -i "%%~1"' % oc, run)
+        self.assertNotIn("\n", run.replace("\r\n", ""))                      # Windows line ends only
+        with open(os.path.join(oc, "oc_env.cmd")) as f:
+            self.assertIn("intelOneAPI_runtime", f.read())
+        self.assertIn("opencourant.cmd", self.cmd("openradioss"))
+        self.assertIn("anim_to_vtk_win64.exe", self.cmd("oc_anim2vtk"))
+
+    def test_opencourant_zip_without_programs(self):
+        self.zip("OpenCourant_win64.zip", ["OpenCourant/README.md"])
+        recipes_windows.opencourant(self.ins)
+        self.assertIn("not in the zip", self.ins.summary[-1])
+
+    def test_calculix_static_builds(self):
+        self.zip("calculix_2.24_4win.zip", ["calculix_2.24_4win/ccx_i4.exe", "calculix_2.24_4win/ccx_i4_static.exe",
+                                            "calculix_2.24_4win/cgx_STATIC.exe"])
+        recipes_windows.ccx(self.ins)
+        self.assertEqual([l.split()[0] for l in (s.split("|")[1] for s in self.ins.summary)], ["OK", "OK"])
+        self.assertTrue(os.path.isfile(os.path.join(self.prefix, "calculix", "bin", "ccx.exe")))
+        self.assertIn("ccx.exe", self.cmd("ccx"))
+
+    def test_mystran_and_openfoam(self):
+        open(os.path.join(self.dl, "mystran-19.0.0-windows-x86_64.exe"), "w").close()
+        recipes_windows.mystran(self.ins)
+        recipes_windows.openfoam(self.ins)
+        self.assertIn("OK", self.ins.summary[0])
+        self.assertIn("SKIPPED", self.ins.summary[1])
+        self.assertIn("WSL", self.ins.summary[1])
+
+    def test_gmsh_from_wheel(self):
+        self.zip("gmsh-5.0.0-py2.py3-none-win_amd64.whl", ["gmsh.py", "gmsh-5.0.0.data/data/lib/gmsh-5.0.dll",
+                                                            "gmsh-5.0.0.data/scripts/gmsh"])
+        recipes_windows.gmsh(self.ins)
+        dest = os.path.join(self.prefix, "gmsh-5.0.0-pypi")
+        self.assertIn("OK", self.ins.summary[-1])
+        self.assertTrue(os.path.isfile(os.path.join(dest, "lib", "gmsh-5.0.dll")))
+        self.assertIn('PYTHONPATH=%s;' % dest, self.cmd("gmsh"))
+
+    def test_paraview(self):
+        name = "ParaView-6.2.1-Windows-Python3.12-msvc2017-AMD64"
+        self.zip(name + ".zip", [name + "/bin/paraview.exe", name + "/bin/pvpython.exe", name + "/bin/pvbatch.exe"])
+        recipes_windows.paraview(self.ins)
+        self.assertIn("OK", self.ins.summary[-1])
+        self.assertIn("pvbatch.exe", self.cmd("pvbatch"))
 
 
 class Folders(unittest.TestCase):
