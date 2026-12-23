@@ -7,6 +7,7 @@
 #                            track (design, nvh, crash, cfd, all); tools already
 #                            on this computer are skipped (--reinstall: install anyway)
 #   ./setup.sh --list        shows the tracks and tools
+#   ./setup.sh --version     shows the version
 #   ./setup.sh --convert <model> [--to <solver>] [--check]
 #                            converts a LS-DYNA, Abaqus, Nastran, PAM-CRASH or
 #                            Fluent model to a free solver (see docs)
@@ -27,6 +28,7 @@ source "$HERE/select_tools.sh"
 
 case "$1" in
     --list)      exec python3 "$HERE/installer/download.py" --list ;;
+    --version)   echo "SolverBridge $(cat "$ROOT/VERSION")"; exit 0 ;;
     --convert)   shift; exec python3 "$HERE/converter/convert_model.py" "$@" ;;
     --documents) shift
                  PY="${INSTALL_PREFIX:-$DEFAULT_INSTALL_DIR}/envs/reports/bin/python"

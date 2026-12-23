@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (2026-12-19)
+## 0.6.0 (2026-12-24)
 
 Changed
 - The installer is now Python (`scripts/installer/`, standard library only)
@@ -17,7 +17,13 @@ Added
   CalculiX, MYSTRAN, ParaView, FreeCAD, Gmsh, Miniforge and the document
   libraries from their official Windows builds, each command as a `.cmd` file
   in `<install folder>\bin` on the user's PATH. OpenFOAM is skipped (it runs
-  in WSL). Not yet tested on Windows itself.
+  in WSL). Tested on Windows 10 from the Command Prompt; the window does
+  not run on Windows yet.
+- Version number (`VERSION`), shown by `solverbridge --version` and in a
+  new About dialog (the i button in the title bar) with a link to the
+  project and the licence of each tool it installs.
+- Download section in the README and the installation guide: the release
+  archive from the Releases page, or `git clone`.
 
 Fixed
 - Downloads on a fresh Windows failed with CERTIFICATE_VERIFY_FAILED: its

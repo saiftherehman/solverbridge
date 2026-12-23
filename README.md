@@ -14,6 +14,9 @@ Nastran models can run in a free solver. Then it runs them, shows the
 solver's progress, and makes a slide deck, PDF and Word report of the
 results, for one run or as a comparison of up to four variants.
 
+**Download:** [newest release](https://github.com/saiftherehman/solverbridge/releases/latest)
+for Linux, then follow [Download and start](#download-and-start).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/run-dark.png">
   <img src="assets/screenshots/run-light.png" alt="Run a simulation: a crash model running, with progress, energy error plot and a queue">
@@ -37,7 +40,22 @@ shows them as *elsewhere* or *partly here*).
 Each track comes with a five-step learning path, shown in the window and in
 `docs/SolverBridge_Introduction.html`.
 
-## Quick start
+## Download and start
+
+SolverBridge runs on Linux (x86-64, see [Requirements](#requirements)).
+Windows and macOS versions are in progress.
+
+1. Open the [Releases page](https://github.com/saiftherehman/solverbridge/releases/latest)
+   and, under **Assets**, download **Source code (tar.gz)** (about 2.4 MB).
+2. Unpack it and start the setup from that folder:
+
+   ```bash
+   tar -xzf solverbridge-0.6.0.tar.gz
+   cd solverbridge-0.6.0
+   ./setup.sh
+   ```
+
+With git instead of the download:
 
 ```bash
 git clone https://github.com/saiftherehman/solverbridge.git
@@ -83,14 +101,18 @@ The same in the terminal:
 solverbridge crash                    # install one track (design, nvh, crash, cfd, all), skipping tools already here
 solverbridge crash --reinstall        # the same, installing SolverBridge's own copy of every tool
 solverbridge --list                   # show all tracks and tools
+solverbridge --version                # show the version
 solverbridge --convert model.k --check            # convert a model for a free solver
 solverbridge --documents model_results/run.json   # documents of a finished run
 solverbridge --remove openfoam        # remove single tools again
 solverbridge --uninstall              # remove the app, and the tools if you want
 ```
 
-To update, get the newest version (`git pull` in the cloned folder, or a
-new clone) and run `./setup.sh` again. It replaces the installed app and
+The version is shown by `solverbridge --version` and in the About dialog
+(the **i** button in the title bar), which also lists each tool's licence.
+
+To update, get the newest version (a new download from the Releases page,
+or `git pull` in the cloned folder) and run `./setup.sh` again. It replaces the installed app and
 keeps the installed tools.
 
 Uninstall only deletes folders the setup created itself. It removes the line
@@ -269,6 +291,8 @@ Everything is installed into `~/solverbridge`, downloads go to
 |---|---|
 | `setup.sh` | Start here: installs the app, opens the window, or works in the terminal |
 | `tracks.conf` | The tools, the learning tracks and their learning steps |
+| `VERSION` | The version number, shown by `--version` and in the About dialog |
+| `scripts/about.py` | The About texts: description, links and the licence of each tool it installs |
 | `scripts/solverbridge_gui.py` | The installer window: runs the download and install steps and shows the progress per tool |
 | `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool on Linux), `recipes_windows.py` (the same for Windows), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads) |
 | `scripts/remove_tools.sh` | Removes single installed tools and updates the command list |
@@ -285,6 +309,9 @@ Everything is installed into `~/solverbridge`, downloads go to
 
 ## Where to change things
 
+- **Version:** `VERSION`, together with a new entry at the top of
+  `CHANGELOG.md` (a test checks that the two match).
+- **About texts and tool licences:** `scripts/about.py`.
 - **Tracks and learning steps:** `tracks.conf` only. The scripts and the
   window read it, so a new track shows up everywhere.
 - **Folders:** the defaults are in `scripts/installer/platforms.py` (and, for
