@@ -31,6 +31,7 @@ except (ImportError, ValueError):
 
 HERE = os.path.dirname(os.path.realpath(__file__))      # scripts/
 sys.path.insert(0, HERE)
+import about                                              # noqa: E402
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
 from run_page import RunPage                              # noqa: E402  (also puts runner/ on the path)
 from tool_status import installed_tools, tool_status     # noqa: E402
@@ -132,6 +133,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 GdkPixbuf.Pixbuf.new_from_file_at_size(LOGO, 28, 28)))
         except GLib.Error:
             pass
+        about_button = Gtk.Button.new_from_icon_name("help-about-symbolic", Gtk.IconSize.BUTTON)
+        about_button.set_tooltip_text("About SolverBridge")
+        about_button.connect("clicked", lambda *_: self.show_about())
+        header.pack_end(about_button)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(self.build_choose_page(), "choose")
@@ -705,6 +710,20 @@ class InstallerWindow(Gtk.ApplicationWindow):
         buf = self.log_view.get_buffer()
         buf.insert(buf.get_end_iter(), text)
         self.log_view.scroll_to_mark(buf.get_insert(), 0.0, False, 0.0, 1.0)
+
+    def show_about(self):
+        dialog = Gtk.AboutDialog(transient_for=self, modal=True, program_name=about.NAME,
+                                 version=about.version(), comments=about.SUMMARY,
+                                 website=about.WEBSITE, website_label="Source, releases and guide",
+                                 copyright=about.COPYRIGHT, license_type=Gtk.License.MIT_X11)
+        try:
+            dialog.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_size(LOGO, 96, 96))
+        except GLib.Error:
+            dialog.set_logo_icon_name(APP_ID)
+        dialog.add_credit_section("Tools it installs",
+                                  ["%s (%s) %s" % tool for tool in about.TOOLS])
+        dialog.run()
+        dialog.destroy()
 
     def show_error(self, message):
         dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.ERROR,
