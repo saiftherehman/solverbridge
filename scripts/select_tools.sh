@@ -1,9 +1,9 @@
 # ---------------------------------------------------------------------------
 # select_tools.sh
-# Shared by download_free_solvers.sh, install_free_solvers.sh and the window
-# (sourced, not run). Turns command line arguments (track ids and/or tool ids from
-# tracks.conf) into the list of tools to handle, and prints progress lines for
-# the GUI.
+# Shared by setup.sh, remove_tools.sh, uninstall.sh (installer/platforms.py and
+# installer/catalog.py hold the same values for the Python installer and the window).
+# Turns command line arguments (track ids and/or tool ids from tracks.conf) into
+# the list of tools to handle, and prints progress lines for the window.
 # ---------------------------------------------------------------------------
 
 ROOT="$(dirname "$HERE")"                      # project folder (HERE = scripts/)

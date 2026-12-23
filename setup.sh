@@ -26,7 +26,7 @@ HERE="$ROOT/scripts"
 source "$HERE/select_tools.sh"
 
 case "$1" in
-    --list)      exec bash "$HERE/download_free_solvers.sh" --list ;;
+    --list)      exec python3 "$HERE/installer/download.py" --list ;;
     --convert)   shift; exec python3 "$HERE/converter/convert_model.py" "$@" ;;
     --documents) shift
                  PY="${INSTALL_PREFIX:-$DEFAULT_INSTALL_DIR}/envs/reports/bin/python"
@@ -74,8 +74,8 @@ if [ $# -gt 0 ]; then
         WANT=$(python3 "$HERE/runner/tool_status.py" "${INSTALL_PREFIX:-$DEFAULT_INSTALL_DIR}" $WANT)
         [ -z "$WANT" ] && { echo "Everything chosen is already on this computer."; exit 0; }
     fi
-    bash "$HERE/download_free_solvers.sh" $WANT || exit 1
-    exec bash "$HERE/install_free_solvers.sh" $WANT
+    python3 "$HERE/installer/download.py" $WANT || exit 1
+    exec python3 "$HERE/installer/install.py" $WANT
 fi
 
 # window mode: needs Python 3 with GTK 3 (PyGObject), standard on Linux desktops
@@ -92,4 +92,4 @@ Or install in the terminal, one learning track at a time:
   solverbridge design      (or nvh, crash, cfd, all)
 
 MSG
-bash "$HERE/download_free_solvers.sh" --list
+python3 "$HERE/installer/download.py" --list

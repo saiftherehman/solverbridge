@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+
+Changed
+- The installer is now Python (`scripts/installer/`, standard library only)
+  instead of the two bash scripts `download_free_solvers.sh` and
+  `install_free_solvers.sh`, the first step towards Windows and macOS
+  versions. Same tools, folders, commands, alias file and progress in the
+  window; checked side by side with the old scripts on a real install.
+  Terminal use: `python3 scripts/installer/download.py <track>` and
+  `python3 scripts/installer/install.py <track>`, or `./setup.sh <track>` as before.
+- `curl` is no longer needed; Python 3.6 or newer is.
+
+Added
+- Windows install steps (`scripts/installer/recipes_windows.py`): OpenCourant,
+  CalculiX, MYSTRAN, ParaView, FreeCAD, Gmsh, Miniforge and the document
+  libraries from their official Windows builds, each command as a `.cmd` file
+  in `<install folder>\bin` on the user's PATH. OpenFOAM is skipped (it runs
+  in WSL). Not yet tested on Windows itself.
+
+Fixed
+- Downloads on a fresh Windows failed with CERTIFICATE_VERIFY_FAILED: its
+  root store is filled only when Windows itself asks, and Python never asks.
+  The installer now checks certificates with `truststore` (the system's own
+  check, which also works behind company HTTPS inspection), else `certifi`,
+  else Python's default. The download log names the one used.
+- FreeCAD did not install on Windows from an administrator account: its
+  installer asks for the highest rights, so Windows refused to start it
+  (error 740). It now starts with the user's own rights, which its
+  per-user install needs, and shows no UAC prompt.
+- After installing a single tool, Miniforge dropped out of the summary and
+  the window, because refreshing its command also cleared its status line.
+- Windows `.cmd` commands were written with doubled line endings
+  (`\r\r\n`); found by the first test run on Windows.
+- A short network or DNS hiccup while looking up a download no longer
+  counts as "not available": page lookups are tried three times.
+- Zip archives are checked so no file can land outside its folder, and only
+  web addresses are downloaded. CalculiX now comes over HTTPS.
+
 ## 0.5.0 (2026-12-19)
 
 Added

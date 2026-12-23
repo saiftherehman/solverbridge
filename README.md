@@ -248,7 +248,11 @@ Windows and macOS versions are planned.
 ## Requirements
 
 - Linux x86-64: Ubuntu 22.04 or newer, RHEL / Rocky / CentOS 8 or newer
-- `bash`, `curl`, `git` and an internet connection
+- `bash`, Python 3.6 or newer (standard on these systems; the installer uses
+  only its standard library), `git` and an internet connection. Optional:
+  the Python package `truststore` (Python 3.10+) or `certifi` for checking
+  web certificates; the installer uses the first one it finds and otherwise
+  Python's own check, which works on Linux
 - For the window: Python 3 with GTK 3 (PyGObject). Desktop installs already
   have it; otherwise `sudo apt install python3-gi gir1.2-gtk-3.0` (Ubuntu) or
   `sudo dnf install python3-gobject gtk3` (RHEL)
@@ -265,9 +269,8 @@ Everything is installed into `~/solverbridge`, downloads go to
 |---|---|
 | `setup.sh` | Start here: installs the app, opens the window, or works in the terminal |
 | `tracks.conf` | The tools, the learning tracks and their learning steps |
-| `scripts/solverbridge_gui.py` | The installer window: runs the two scripts and shows the progress per tool |
-| `scripts/download_free_solvers.sh` | Finds the newest release of each chosen tool and downloads it |
-| `scripts/install_free_solvers.sh` | Installs each chosen tool, writes the commands to `~/solverbridge/bin` and the alias file |
+| `scripts/solverbridge_gui.py` | The installer window: runs the download and install steps and shows the progress per tool |
+| `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool on Linux), `recipes_windows.py` (the same for Windows), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads) |
 | `scripts/remove_tools.sh` | Removes single installed tools and updates the command list |
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
@@ -276,7 +279,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/reports/` | Documents, run in the reports environment: `make_documents.py` (command), `extract.py` (results per solver), `collect.py` (one run or a comparison), `deck.py`, `pdf.py`, `word.py`, `plots.py`, `pictures.py` with `pv_render.py` (ParaView pictures), `environment.txt` (pinned libraries) |
 | `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
-| `scripts/select_tools.sh` | Shared by the scripts and the window: tracks to tools, default folders, app locations |
+| `scripts/select_tools.sh` | Shared by `setup.sh`, `remove_tools.sh` and `uninstall.sh`: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
 | `assets/` | Logo (`logo.svg`, and `logo-128.png` for the optional credit in documents), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
 
@@ -284,18 +287,21 @@ Everything is installed into `~/solverbridge`, downloads go to
 
 - **Tracks and learning steps:** `tracks.conf` only. The scripts and the
   window read it, so a new track shows up everywhere.
-- **Folders:** the defaults are at the top of `scripts/select_tools.sh`.
+- **Folders:** the defaults are in `scripts/installer/platforms.py` (and, for
+  the shell scripts, at the top of `scripts/select_tools.sh`).
   For one run, set `DOWNLOAD_DIR` and `INSTALL_PREFIX`, or use the folder
   fields in the window.
 - **Gmsh source:** gmsh.info first, the PyPI wheel when that site does not
-  answer (`GMSH_TGZ` and the fallback at the top of
-  `scripts/download_free_solvers.sh`).
+  answer (`GMSH_TGZ` and `gmsh_url` in `scripts/installer/sources.py`).
 - **Versions:** most are resolved to the newest release at download time.
   The fixed fallbacks (CalculiX, OpenFOAM) and the MYSTRAN repository address
-  are at the top of `scripts/download_free_solvers.sh`.
-- **A tool's install steps:** each tool has its own section in
-  `scripts/install_free_solvers.sh`, marked by a `# ----- <tool>` line. A new
-  tool also needs a `tool|...` line in `tracks.conf`, its paths in
+  are at the top of `scripts/installer/sources.py`. Timeouts and retries are
+  at the top of `scripts/installer/fetch.py`.
+- **A tool's install steps:** each tool has its own function in
+  `scripts/installer/recipes.py` (Linux) and `recipes_windows.py` (Windows),
+  and its download in `download_list` in
+  `scripts/installer/sources.py`. A new tool also needs a `tool|...` line in
+  `tracks.conf`, its name in `ORDER` in `scripts/installer/install.py`, its paths in
   `scripts/remove_tools.sh` and its commands in `TOOL_COMMANDS` in
   `scripts/runner/tool_status.py` (how the Install page finds it).
 - **Conversions:** the table `TARGETS` in `scripts/converter/convert_model.py`

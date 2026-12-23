@@ -9,7 +9,7 @@
 # Install folder: $HOME/solverbridge (INSTALL_PREFIX to change)
 #
 # The paths per tool below match the install sections in
-# install_free_solvers.sh; keep both in step when a tool's install changes.
+# installer/recipes.py; keep both in step when a tool's install changes.
 # Miniforge is not removed here, other tools may depend on it.
 # ---------------------------------------------------------------------------
 
@@ -56,6 +56,6 @@ for tool in "$@"; do
 done
 
 # rewrite the alias file and the command list without the removed tools
-INSTALL_PREFIX="$PREFIX" bash "$HERE/install_free_solvers.sh" --aliases-only > /dev/null
+INSTALL_PREFIX="$PREFIX" python3 "$HERE/installer/install.py" --aliases-only > /dev/null
 echo "The command list is updated. Open a new terminal for the change to take effect."
 progress rm-finished all
