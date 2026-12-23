@@ -4,6 +4,7 @@ archives. Everything runs in a temporary folder; ~/.bashrc is never touched."""
 
 import contextlib
 import http.server
+import importlib.util
 import io
 import os
 import shutil
@@ -11,7 +12,9 @@ import sys
 import tarfile
 import tempfile
 import threading
+import types
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -143,6 +146,30 @@ class Downloads(unittest.TestCase):
         self.assertFalse(fetch.download("file:///etc/passwd", self.path, self.log))
 
 
+class Certificates(unittest.TestCase):
+    """truststore first, then certifi, then Python's default."""
+
+    def trust(self, **modules):
+        fetch.trust.cache_clear()
+        self.addCleanup(fetch.trust.cache_clear)
+        with mock.patch.dict(sys.modules, modules):
+            return fetch.trust()
+
+    def test_truststore_first(self):
+        fake = types.SimpleNamespace(SSLContext=lambda protocol: "system context")
+        self.assertEqual(self.trust(truststore=fake), ("truststore", "system context"))
+
+    def test_certifi_without_truststore(self):
+        if not importlib.util.find_spec("certifi"):
+            self.skipTest("certifi not installed")
+        name, context = self.trust(truststore=None)
+        self.assertEqual(name, "certifi")
+        self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+
+    def test_python_default_without_either(self):
+        self.assertEqual(self.trust(truststore=None, certifi=None), ("python default", None))
+
+
 class Installing(unittest.TestCase):
 
     def setUp(self):
@@ -169,6 +196,16 @@ class Installing(unittest.TestCase):
         names = [l.split("|")[2] for l in self.ins.aliases]
         self.assertEqual(names, ["/x/ccx", "/new/gmsh"])        # install order: ccx before gmsh
         self.assertEqual(self.ins.summary, ["OK       Gmsh"])
+
+    def test_refreshed_miniforge_keeps_its_status(self):
+        with open(self.ins.reg_status, "w") as f:
+            f.write("miniforge|OK       Miniforge -> /x/miniforge3\n")
+        self.ins.current = "miniforge"                          # earlier Miniforge: command only
+        self.ins.alias("conda_on", "/x/conda_on", "conda_on", "conda")
+        self.ins.current = "gmsh"
+        self.ins.ok("Gmsh")
+        self.ins.write_registries()
+        self.assertEqual(self.ins.summary, ["OK       Miniforge -> /x/miniforge3", "OK       Gmsh"])
 
     @unittest.skipIf(os.name == "nt", "Linux only")
     def test_alias_file_without_bashrc(self):
@@ -310,6 +347,24 @@ class WindowsRecipes(unittest.TestCase):
         recipes_windows.paraview(self.ins)
         self.assertIn("OK", self.ins.summary[-1])
         self.assertIn("pvbatch.exe", self.cmd("pvbatch"))
+
+    def test_freecad_installer_without_elevation(self):
+        open(os.path.join(self.dl, "FreeCAD_26.3-Windows-x86_64-installer.exe"), "w").close()
+        folder = os.path.join(self.prefix, "freecad")
+        calls = []
+
+        def fake_run(cmd, log_name, timeout=None, cwd=None, env=None, append=False):
+            calls.append((cmd, env))
+            os.makedirs(os.path.join(folder, "bin"))
+            open(os.path.join(folder, "bin", "FreeCAD.exe"), "w").close()
+            return True
+        self.ins.run = fake_run
+        recipes_windows.freecad(self.ins)
+        cmd, env = calls[0]
+        self.assertEqual(cmd[1:], ["/S", "/CurrentUser", "/D=" + folder])
+        self.assertEqual(env["__COMPAT_LAYER"], "RunAsInvoker")       # no error 740 for admin accounts
+        self.assertIn("OK", self.ins.summary[-1])
+        self.assertIn("FreeCAD.exe", self.cmd("freecad"))
 
 
 class Folders(unittest.TestCase):

@@ -249,7 +249,10 @@ Windows and macOS versions are planned.
 
 - Linux x86-64: Ubuntu 22.04 or newer, RHEL / Rocky / CentOS 8 or newer
 - `bash`, Python 3.6 or newer (standard on these systems; the installer uses
-  only its standard library), `git` and an internet connection
+  only its standard library), `git` and an internet connection. Optional:
+  the Python package `truststore` (Python 3.10+) or `certifi` for checking
+  web certificates; the installer uses the first one it finds and otherwise
+  Python's own check, which works on Linux
 - For the window: Python 3 with GTK 3 (PyGObject). Desktop installs already
   have it; otherwise `sudo apt install python3-gi gir1.2-gtk-3.0` (Ubuntu) or
   `sudo dnf install python3-gobject gtk3` (RHEL)

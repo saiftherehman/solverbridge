@@ -1,9 +1,15 @@
 """Web requests for the downloads, with Python's standard library only (no curl, so it also
 works on Windows): read a page, find a file's size, follow a redirect, and download with resume,
 retries and stall detection.
+
+Certificates: a fresh Windows fills its root store only when Windows itself asks, so Python's
+own check fails there. truststore (Python 3.10+) lets the system check them, which also works
+behind company HTTPS inspection; certifi is the fallback; without either, Python's default.
 """
 
+import functools
 import os
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -27,12 +33,31 @@ def _request(url, headers=None):
     return urllib.request.Request(url, headers=dict({"User-Agent": AGENT}, **(headers or {})))
 
 
+@functools.lru_cache(maxsize=None)
+def trust():
+    """(name, SSL context) used for https; the context is None for Python's default."""
+    try:
+        import truststore
+        return "truststore", truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except ImportError:
+        pass
+    try:
+        import certifi
+        return "certifi", ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return "python default", None
+
+
+def _open(url, headers, timeout):
+    return urllib.request.urlopen(_request(url, headers), timeout=timeout, context=trust()[1])
+
+
 def _ask(url, read, headers=None, timeout=PAGE_TIMEOUT, tries=PAGE_TRIES):
     """read(answer) for url, with up to tries attempts; None when every attempt fails. A clear
     answer from the server (404, 403 ...) is not retried."""
     for attempt in range(tries):
         try:
-            with urllib.request.urlopen(_request(url, headers), timeout=timeout) as answer:
+            with _open(url, headers, timeout) as answer:
                 return read(answer)
         except urllib.error.HTTPError as err:
             err.close()
@@ -80,7 +105,7 @@ def _download_once(url, path, log):
     have = os.path.getsize(path) if os.path.isfile(path) else 0
     headers = {"Range": "bytes=%d-" % have} if have else {}
     try:
-        answer = urllib.request.urlopen(_request(url, headers), timeout=CONNECT_TIMEOUT)
+        answer = _open(url, headers, CONNECT_TIMEOUT)
     except urllib.error.HTTPError as err:
         err.close()
         if err.code == 416 and have:              # nothing left to send: the file is complete
@@ -91,7 +116,9 @@ def _download_once(url, path, log):
         resumed = answer.status == 206
         if have and not resumed:
             log.write("server does not resume, starting again\n")
-        log.write("GET %s -> %s (%s)\n" % (answer.geturl(), answer.status, "resumed at %d" % have if resumed else "new"))
+        log.write("GET %s -> %s (%s, certificates: %s)\n"
+                  % (answer.geturl(), answer.status, "resumed at %d" % have if resumed else "new", trust()[0]))
+        log.flush()                               # visible while a long download runs
         window_start, window_bytes = time.monotonic(), 0
         with open(path, "ab" if resumed else "wb") as out:
             while True:

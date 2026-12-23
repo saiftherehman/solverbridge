@@ -251,8 +251,11 @@ def freecad(ins):
         ins.skip("FreeCAD (installer not found)")
         return
     folder = os.path.join(ins.prefix, "freecad")
-    # NSIS: /D= comes last and without quotes
-    ins.run([installer, "/S", "/CurrentUser", "/D=" + folder], "freecad_install.log", timeout=INSTALLER_TIMEOUT)
+    # NSIS: /D= comes last and without quotes. Its manifest asks for the highest rights, so for an
+    # admin account Windows refuses a plain start (error 740); RunAsInvoker starts it with the user's
+    # own rights, which a /CurrentUser install needs, and without a UAC prompt.
+    ins.run([installer, "/S", "/CurrentUser", "/D=" + folder], "freecad_install.log", timeout=INSTALLER_TIMEOUT,
+            env=dict(os.environ, __COMPAT_LAYER="RunAsInvoker"))
     gui = os.path.join(folder, "bin", "FreeCAD.exe")
     if not os.path.isfile(gui):
         ins.fail("FreeCAD (its installer did not finish, see %s)" % ins.log("freecad_install.log"))

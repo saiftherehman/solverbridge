@@ -20,6 +20,17 @@ Added
   in WSL). Not yet tested on Windows itself.
 
 Fixed
+- Downloads on a fresh Windows failed with CERTIFICATE_VERIFY_FAILED: its
+  root store is filled only when Windows itself asks, and Python never asks.
+  The installer now checks certificates with `truststore` (the system's own
+  check, which also works behind company HTTPS inspection), else `certifi`,
+  else Python's default. The download log names the one used.
+- FreeCAD did not install on Windows from an administrator account: its
+  installer asks for the highest rights, so Windows refused to start it
+  (error 740). It now starts with the user's own rights, which its
+  per-user install needs, and shows no UAC prompt.
+- After installing a single tool, Miniforge dropped out of the summary and
+  the window, because refreshing its command also cleared its status line.
 - Windows `.cmd` commands were written with doubled line endings
   (`\r\r\n`); found by the first test run on Windows.
 - A short network or DNS hiccup while looking up a download no longer

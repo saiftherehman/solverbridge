@@ -149,9 +149,11 @@ class Installer:
 
     # ---- registries, alias file, command list
     def write_registries(self):
-        ran = {line.split("|", 1)[0] for line in self.summary + self.aliases}
+        # a tool that only refreshed its commands (Miniforge on every run) keeps its status line
+        reported = {line.split("|", 1)[0] for line in self.summary}
+        ran = reported | {line.split("|", 1)[0] for line in self.aliases}
 
-        def merge(path, new):
+        def merge(path, new, ran):
             try:
                 with open(path) as f:
                     old = [l.rstrip("\n") for l in f if l.strip()]
@@ -166,8 +168,8 @@ class Installer:
         def ordered(lines):
             return [l for tool in ORDER for l in lines if l.split("|", 1)[0] == tool]
 
-        self.aliases = ordered(merge(self.reg_alias, self.aliases))
-        self.summary = [l.split("|", 1)[1] for l in ordered(merge(self.reg_status, self.summary))]
+        self.aliases = ordered(merge(self.reg_alias, self.aliases, ran))
+        self.summary = [l.split("|", 1)[1] for l in ordered(merge(self.reg_status, self.summary, reported))]
 
     def write_alias_file(self):
         """Linux: the alias file, loaded from ~/.bashrc. Windows: every command is a .cmd file in
