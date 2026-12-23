@@ -170,6 +170,7 @@ class Installing(unittest.TestCase):
         self.assertEqual(names, ["/x/ccx", "/new/gmsh"])        # install order: ccx before gmsh
         self.assertEqual(self.ins.summary, ["OK       Gmsh"])
 
+    @unittest.skipIf(os.name == "nt", "Linux only")
     def test_alias_file_without_bashrc(self):
         os.environ["NO_BASHRC"] = "1"
         self.addCleanup(os.environ.pop, "NO_BASHRC")
@@ -180,6 +181,7 @@ class Installing(unittest.TestCase):
         self.assertIn('export PATH="%s:$PATH"' % self.ins.bin, text)
         self.assertIn("alias ccx='/x/ccx'", text)
 
+    @unittest.skipIf(os.name == "nt", "Linux only")
     def test_gmsh_from_wheel(self):
         wheel = os.path.join(self.dl, "gmsh-9.1.0-py2.py3-none-manylinux_2_24_x86_64.whl")
         with zipfile.ZipFile(wheel, "w") as z:

@@ -143,7 +143,7 @@ class Installer:
         path = os.path.join(self.bin, name + (".cmd" if self.windows else ""))
         if os.path.lexists(path):
             os.remove(path)
-        with open(path, "w") as f:
+        with open(path, "w", newline="") as f:     # .cmd text already ends lines with \r\n
             f.write(text)
         os.chmod(path, 0o755)
 

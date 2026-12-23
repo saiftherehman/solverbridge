@@ -20,6 +20,8 @@ Added
   in WSL). Not yet tested on Windows itself.
 
 Fixed
+- Windows `.cmd` commands were written with doubled line endings
+  (`\r\r\n`); found by the first test run on Windows.
 - A short network or DNS hiccup while looking up a download no longer
   counts as "not available": page lookups are tried three times.
 - Zip archives are checked so no file can land outside its folder, and only
