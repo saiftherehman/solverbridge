@@ -9,8 +9,15 @@ Changed
   `scripts/runner/doc_settings.py` (document settings and logo) and the
   Install page texts in `scripts/runner/tool_status.py`. No visible change.
   Tests in `tests/test_window_logic.py`.
+- The Convert page's table and output parsing moved to
+  `scripts/converter/choices.py`, shared by both windows.
 
 Added
+- New Qt window, in progress (`scripts/solverbridge_qt.py`,
+  `scripts/qtwindow/`): the three sections in the top bar, the Convert page,
+  a Theme button (System, Light, Dark; remembered in `window.ini`), a Manual
+  button with F1 and an About dialog. PySide6-Essentials 6.12.1 pinned with
+  hashes in `requirements-qt.txt`. Install and Run pages follow.
 - Windows (preview) section in the README and the installation guide:
   installing the tools from the Command Prompt with Python from python.org,
   `truststore`, `download.py` and `install.py`, until the Windows version

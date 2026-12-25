@@ -1,0 +1,64 @@
+"""Tests for the Qt window's shared pieces: Convert page parsing, and colours with enough contrast.
+The colour tests need PySide6 (requirements-qt.txt) and are skipped without it."""
+
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "converter"))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+import choices                   # noqa: E402
+
+try:
+    from qtwindow import theme
+except ImportError:
+    theme = None
+
+
+def contrast(a, b):
+    def lum(hex_color):
+        rgb = [int(hex_color[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+class Choices(unittest.TestCase):
+
+    def test_read_targets(self):
+        out = "format|nastran|Nastran bulk data\ntarget|mystran|MYSTRAN\ntarget|calculix|CalculiX\n"
+        self.assertEqual(choices.read_targets(out),
+                         ("Nastran bulk data", [("mystran", "MYSTRAN"), ("calculix", "CalculiX")]))
+
+    def test_finished_folder(self):
+        self.assertEqual(choices.finished_folder("@@ convert-finished calculix /m/my model_calculix/REPORT.txt\n"),
+                         "/m/my model_calculix")
+        self.assertIsNone(choices.finished_folder("Converted (1)\n"))
+
+    def test_supported_table(self):
+        text = choices.supported_text()
+        for source, target, _ in choices.SUPPORTED:
+            self.assertIn(source, text)
+
+
+@unittest.skipIf(theme is None, "PySide6 not installed")
+class Colours(unittest.TestCase):
+
+    def test_text_meets_wcag_aa(self):
+        for mode, c in theme.COLORS.items():
+            for fg, bg in (("text", "window"), ("text", "base"), ("dim", "window"), ("dim", "base"),
+                           ("text", "button"), ("on_accent", "accent"), ("link", "base"),
+                           ("ok", "window"), ("fail", "window"), ("run", "window")):
+                self.assertGreaterEqual(contrast(c[fg], c[bg]), 4.5, "%s: %s on %s" % (mode, fg, bg))
+
+    def test_modes(self):
+        self.assertEqual(theme.resolve("dark"), "dark")
+        self.assertEqual(theme.resolve("light"), "light")
+        self.assertEqual([k for k, _ in theme.MODES], ["system", "light", "dark"])
+
+
+if __name__ == "__main__":
+    unittest.main()

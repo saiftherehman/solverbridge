@@ -7,20 +7,15 @@ command as 'solverbridge --convert'.
 
 import os
 import subprocess
+import sys
 import threading
 
 from gi.repository import Gio, GLib, Gtk
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CONVERTER = os.path.join(HERE, "converter", "convert_model.py")
-
-SUPPORTED = [
-    ("LS-DYNA (.k, .key, .dyn)", "OpenCourant", "Good: read directly, keywords checked against OpenCourant"),
-    ("Abaqus (.inp)", "CalculiX", "Good: Part/Assembly flattened, element and output types mapped"),
-    ("Nastran (.bdf, .nas, .dat)", "MYSTRAN or CalculiX", "Good for linear statics, modes, buckling"),
-    ("PAM-CRASH (.pc)", "OpenCourant", "Mesh and parts only; materials and contacts by hand"),
-    ("Fluent (.msh) / STAR-CCM+ (.ccm)", "OpenFOAM", "Mesh, plus a ready starting case to adjust"),
-]
+sys.path.insert(0, os.path.join(HERE, "converter"))
+from choices import finished_folder, read_targets, supported_text   # noqa: E402
 
 
 class ConvertPage(Gtk.Box):
@@ -88,11 +83,7 @@ class ConvertPage(Gtk.Box):
 
     # ------------------------------------------------------------ actions
     def show_supported(self):
-        lines = ["Supported conversions", "", "%-34s %-22s %s" % ("From", "To", "How far it gets")]
-        lines += ["%-34s %-22s %s" % row for row in SUPPORTED]
-        lines += ["", "The tools a conversion needs must be installed (Install tools page): OpenCourant for LS-DYNA "
-                      "and PAM-CRASH, CalculiX or MYSTRAN for Abaqus and Nastran, OpenFOAM for Fluent."]
-        self.report_view.get_buffer().set_text("\n".join(lines))
+        self.report_view.get_buffer().set_text(supported_text())
 
     def set_model(self, path):
         """Pre-select a model (the Run page sends models that need converting)."""
@@ -112,12 +103,10 @@ class ConvertPage(Gtk.Box):
         except subprocess.CalledProcessError as err:
             self.format_label.set_text(err.output.strip().splitlines()[-1])
             return
-        for line in out.splitlines():
-            kind, key, name = line.split("|", 2)
-            if kind == "format":
-                self.format_label.set_text(name)
-            else:
-                self.target_combo.append(key, name)
+        format_name, targets = read_targets(out)
+        self.format_label.set_text(format_name)
+        for key, name in targets:
+            self.target_combo.append(key, name)
         self.target_combo.set_active(0)
         self.convert_button.set_sensitive(True)
 
@@ -143,8 +132,9 @@ class ConvertPage(Gtk.Box):
         GLib.idle_add(self.on_end, proc.wait())
 
     def on_line(self, line):
-        if line.startswith("@@ convert-finished"):
-            self.out_dir = os.path.dirname(line.split(" ", 3)[3].strip())
+        folder = finished_folder(line)
+        if folder:
+            self.out_dir = folder
             return False
         buf = self.report_view.get_buffer()
         buf.insert(buf.get_end_iter(), line)
