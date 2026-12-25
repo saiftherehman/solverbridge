@@ -18,8 +18,6 @@ Added
   a Theme button (System, Light, Dark; remembered in `window.ini`), a Manual
   button with F1 and an About dialog. PySide6-Essentials 6.12.1 pinned with
   hashes in `requirements-qt.txt`. Install and Run pages follow.
-
-Added
 - Windows (preview) section in the README and the installation guide:
   installing the tools from the Command Prompt with Python from python.org,
   `truststore`, `download.py` and `install.py`, until the Windows version
