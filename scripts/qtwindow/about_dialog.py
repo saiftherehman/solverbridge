@@ -2,8 +2,8 @@
 
 import html
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QVBoxLayout
 
 import about
@@ -11,7 +11,7 @@ import about
 
 class AboutDialog(QDialog):
 
-    def __init__(self, parent, logo, manual_url):
+    def __init__(self, parent, logo, open_manual):
         super().__init__(parent)
         self.setWindowTitle("About %s" % about.NAME)
         layout = QVBoxLayout(self)
@@ -27,11 +27,11 @@ class AboutDialog(QDialog):
         summary = QLabel(about.SUMMARY)
         summary.setWordWrap(True)
         layout.addWidget(summary)
-        links = QLabel('<a href="%s">Manual (on this computer)</a><br>'
+        links = QLabel('<a href="manual">Manual (on this computer)</a><br>'
                        '<a href="%s">Source code and releases (GitHub)</a><br>%s, %s licence'
-                       % (manual_url.toString(), about.WEBSITE, html.escape(about.COPYRIGHT),
-                          about.LICENCE))
-        links.setOpenExternalLinks(True)
+                       % (about.WEBSITE, html.escape(about.COPYRIGHT), about.LICENCE))
+        self.open_manual = open_manual
+        links.linkActivated.connect(self.on_link)
         links.setTextInteractionFlags(Qt.TextBrowserInteraction)
         layout.addWidget(links)
 
@@ -45,3 +45,10 @@ class AboutDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def on_link(self, link):
+        """The manual through the window (in its theme), web addresses in the browser."""
+        if link == "manual":
+            self.open_manual()
+        else:
+            QDesktopServices.openUrl(QUrl(link))

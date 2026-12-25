@@ -5,8 +5,8 @@ Pictures are embedded as data addresses, so a page works as a single file (a sna
 browser gets only the page it opens, not the folders around it). For the same reason a page that
 links to another guide carries that guide inside it and opens it from there (PAGE_SCRIPT); the
 plain link stays for browsers without scripts. Every page gets the theme control from
-docs/src/parts/theme_switch.html (light, dark or the browser's setting; SolverBridge passes its own
-theme as ?theme=). @VERSION@ becomes the version from VERSION. The PDF is printed with Chrome or
+docs/src/parts/theme_switch.html (light, dark or the browser's setting; the window opens a copy
+with its own theme set as window.SB_THEME). @VERSION@ becomes the version from VERSION. The PDF is printed with Chrome or
 Chromium when one is installed.
 
   python3 scripts/build_docs.py          (from the project folder)

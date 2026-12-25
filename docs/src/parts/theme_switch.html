@@ -17,8 +17,8 @@
 </div>
 <script>
   (function () {
-    // the theme: from SolverBridge (?theme= in the address, or handed on by the page that opened this
-    // one), else the last choice made in a guide, else the browser's light or dark setting
+    // the theme: from SolverBridge (written into the copy it opens, or handed on by the page that
+    // opened this one), else the last choice made in a guide, else the browser's light or dark setting
     var KEY = "solverbridge-guide-theme";
     var root = document.documentElement;
     var buttons = document.querySelectorAll(".theme-switch button");
@@ -30,7 +30,7 @@
       window.SB_THEME = value;
       buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-choice") === value)); });
     }
-    var given = new URLSearchParams(location.search).get("theme") || window.SB_THEME;
+    var given = window.SB_THEME;
     if (given) { remember(given); }
     apply(given || remembered() || "system");
     buttons.forEach(function (b) {
