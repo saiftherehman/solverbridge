@@ -297,19 +297,23 @@ Pictures of the model need ParaView (rendered in the background with
 `pvbatch`). MYSTRAN writes nothing ParaView can open, so its documents have
 tables and plots only.
 
-### New window (in progress)
+### The window: Qt, or GTK as a fallback
 
-A new window built with Qt replaces the current GTK one step by step, so
-SolverBridge can run on Windows too. It has all three pages (Install,
-Convert, Run) and three buttons on the right of the top bar: the sun or moon
-picks the theme (System, Light or Dark, remembered), the book opens the
-manual (also F1; for now the introduction) and the i opens About, with links
-to the manual on this computer and to the source code and releases on
-GitHub. On
-Windows the Remove and Uninstall buttons are hidden until those steps exist
-there. To try it from the project
-folder (needs Python 3.10 or newer, about 250 MB for Qt, and on Ubuntu the
-`python3-venv` package):
+The window is built with Qt, so the same window can run on Windows too. The
+first `./setup.sh` from a terminal installs Qt into its own folder,
+`~/.local/share/solverbridge-qt` (about 85 MB download, 250 MB on disk;
+updates keep it). The top bar has the three pages and, on the right, the sun
+or moon for the theme (System, Light or Dark, remembered), the book for the
+manual (also F1; for now the introduction) and the i for About, with links to
+the manual on this computer and to the source code and releases on GitHub.
+
+The older GTK window opens instead when Qt cannot be installed (Python older
+than 3.10, or glibc older than 2.34 as on RHEL 8; setup.sh says why), when
+SolverBridge is started from the menu before Qt was installed, or with
+`SOLVERBRIDGE_WINDOW=gtk solverbridge`. Uninstall removes the Qt folder too.
+
+To run the Qt window from a project folder without installing the app
+(needs Python 3.10 or newer, and on Ubuntu the `python3-venv` package):
 
 ```bash
 python3 -m venv .venv
@@ -319,8 +323,8 @@ python3 -m venv .venv
 
 On Windows: `python -m venv .venv`, `.venv\Scripts\python -m pip install
 --require-hashes -r requirements-qt.txt` and `.venv\Scripts\python
-scripts\solverbridge_qt.py`. Qt's Linux build needs glibc 2.34 or newer
-(Ubuntu 22.04, RHEL 9), so RHEL 8 keeps the GTK window.
+scripts\solverbridge_qt.py`. Remove and Uninstall are hidden there until
+those steps exist on Windows.
 
 ## Linux recommended
 
@@ -346,12 +350,16 @@ Windows and macOS versions are planned.
   the Python package `truststore` (Python 3.10+) or `certifi` for checking
   web certificates; the installer uses the first one it finds and otherwise
   Python's own check, which works on Linux
-- For the window: Python 3 with GTK 3 (PyGObject). Desktop installs already
+- For the window: Python 3.10 or newer and glibc 2.34 or newer (Ubuntu
+  22.04, RHEL 9 and newer) for the Qt window, which setup.sh installs; pip
+  or the `python3-venv` package to install it. Otherwise the GTK window:
+  Python 3 with GTK 3 (PyGObject). Desktop installs already
   have it; otherwise `sudo apt install python3-gi gir1.2-gtk-3.0` (Ubuntu) or
   `sudo dnf install python3-gobject gtk3` (RHEL)
 - Disk space, downloads included: about 4 GB for `crash`, 8 to 10 GB for the
   other tracks, about 15 GB for everything (ParaView, FreeCAD and Miniforge
-  are the largest), plus about 550 MB for Result documents
+  are the largest), plus about 550 MB for Result documents and 250 MB for
+  the Qt window
 
 Everything is installed into `~/solverbridge`, downloads go to
 `~/solverbridge/downloads`. Interrupted downloads resume when you start again.
@@ -370,7 +378,8 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
 | `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
-| `scripts/solverbridge_qt.py` | Starts the new Qt window |
+| `scripts/solverbridge_qt.py` | Starts the Qt window |
+| `scripts/qt_env.py` | Installs the Qt window's own environment (`check`, `install`); setup.sh uses it |
 | `scripts/qtwindow/` | The Qt window: `main_window.py` (sections, Theme, Manual and About buttons), `theme.py` (light and dark colours), `icons.py` (the icons in the theme's colour), `install_page.py`, `convert_page.py`, `run_page.py` (queue, live progress), `plot.py` (the live plot), `document_dialogs.py` (documents of one run, comparison), `about_dialog.py`, `processes.py` (starts scripts and solvers, Stop ends them with everything they started) |
 | `requirements-qt.txt` | PySide6-Essentials for the Qt window, pinned with the hashes of every wheel |
 | `scripts/gtk_style.py` | The shared style keys (dim, run, ok, fail) as CSS classes of the GTK window |
@@ -450,6 +459,9 @@ Everything is installed into `~/solverbridge`, downloads go to
   `stroke="currentColor"` (Lucide style), which `icons.py` replaces with the
   theme's text colour. Which icon each button uses: `THEME_ICONS` and the
   `icons.icon(...)` calls in `scripts/qtwindow/main_window.py`.
+- **Where the Qt window's environment goes:** `QT_ENV` in
+  `scripts/installer/platforms.py` and `scripts/select_tools.sh`; the
+  minimum Python and glibc at the top of `scripts/qt_env.py`.
 - **Qt version:** `requirements-qt.txt` (version and the hash of each wheel
   from PyPI).
 - **Document formats and author fields:** the constants at the top of

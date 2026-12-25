@@ -22,6 +22,7 @@ APP_ID="io.github.saiftherehman.SolverBridge"
 DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_ID.desktop"
 OLD_DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/$APP_NAME.desktop"   # name before 0.4.0
 LAUNCHER="$HOME/.local/bin/$APP_NAME"
+QT_ENV="$APP_DIR-qt"                   # the Qt window's Python environment (scripts/qt_env.py)
 SYMBOLIC_ICON="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/symbolic/apps/$APP_NAME-symbolic.svg"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP_NAME"
 LOCATIONS_FILE="$CONFIG_DIR/locations"       # every folder this setup has used

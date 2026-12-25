@@ -29,12 +29,14 @@ def _xdg(variable, default):
 if WINDOWS:
     _local = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
     APP_DIR = os.path.join(_local, "SolverBridge", "app")
+    QT_ENV = os.path.join(_local, "SolverBridge", "qt-env")
     CONFIG_DIR = os.path.join(_local, "SolverBridge", "settings")
     DESKTOP_FILE = None                  # Start menu shortcut: phase 3
     LAUNCHER = None
     SYMBOLIC_ICON = None
 else:
     APP_DIR = os.path.join(_xdg("XDG_DATA_HOME", ".local/share"), APP_NAME)
+    QT_ENV = APP_DIR + "-qt"             # outside APP_DIR, which every update replaces
     CONFIG_DIR = os.path.join(_xdg("XDG_CONFIG_HOME", ".config"), APP_NAME)
     DESKTOP_FILE = os.path.join(_xdg("XDG_DATA_HOME", ".local/share"), "applications", APP_ID + ".desktop")
     LAUNCHER = os.path.join(HOME, ".local", "bin", APP_NAME)
