@@ -16,7 +16,7 @@ class About(unittest.TestCase):
 
     def test_version_matches_changelog(self):
         with open(os.path.join(ROOT, "CHANGELOG.md")) as f:
-            newest = re.search(r"^## (\S+)", f.read(), re.M).group(1)
+            newest = re.search(r"^## (\d\S*)", f.read(), re.M).group(1)   # an "Unreleased" section may come first
         self.assertEqual(about.version(), newest)
 
     def test_every_track_tool_has_a_licence(self):

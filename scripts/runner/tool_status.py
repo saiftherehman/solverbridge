@@ -92,6 +92,28 @@ def present(status):
     return status.state in ("installed", "elsewhere")
 
 
+# why a tool is still to install, for the question before installing
+NOT_HERE = {"older": "only the older OpenRadioss is here", "broken": "the one here won't start",
+            "partial": "only partly here", "missing": "not on this computer"}
+
+
+def describe(status, install_dir):
+    """(label, style, tooltip) for the Install page. style is a shared key: dim, ok or fail."""
+    return {
+        "installed": ("installed", "ok", "Installed by SolverBridge in %s" % install_dir),
+        "elsewhere": ("elsewhere", "dim", "Found at %s, installed outside SolverBridge. The Run page "
+                      "uses it; install it here to keep all tools in one place." % status.path),
+        "older": ("older here", "dim", "Found OpenRadioss at %s, the older name of OpenCourant. "
+                  "The Run page uses it until OpenCourant is installed; installing gets you OpenCourant."
+                  % status.path),
+        "broken": ("won't start", "fail", "Found at %s, but it cannot start: missing %s. Install it "
+                   "here to get a working copy." % (status.path, ", ".join(status.missing))),
+        "partial": ("partly here", "dim", "Some of its libraries are in %s; missing: %s. Documents "
+                    "that need only what is there can be made now; install it here for all of them."
+                    % (status.path, ", ".join(status.missing))),
+        "missing": ("", "dim", None)}[status.state]
+
+
 def main(argv):
     """tool_status.py <install folder> <tool>... : prints the tools that still need installing, one
     line each, and says on stderr which ones are skipped (used by setup.sh in the terminal)."""
