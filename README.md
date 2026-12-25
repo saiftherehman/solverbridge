@@ -417,6 +417,9 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **Logo and credit on the documents:** sizes in `deck.py` (`add_logo`,
   `add_credit`), `pdf.py` and `word.py` in `scripts/reports/`; the credit
   line is `CREDIT_TEXT` in `scripts/reports/collect.py`.
+- **Logo in the guides:** embedded in each HTML page, so it shows in
+  sandboxed browsers too. After changing `assets/logo.svg`, embed it again
+  (`tests/test_docs.py` fails until the two match).
 - **PDFs:** rebuild them from the HTML after editing a guide, for example
   `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
 
