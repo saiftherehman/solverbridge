@@ -477,6 +477,10 @@ Everything is installed into `~/solverbridge`, downloads go to
   `docs/` and the PDFs: it embeds the logo and the screenshots, writes the
   version for `@VERSION@`, and puts the introduction and the installation
   guide inside the manual so its links open them in sandboxed browsers too.
+  Each guide gets the theme control from `docs/src/parts/theme_switch.html`
+  (sun, moon, monitor at the top right; the window opens guides with
+  `?theme=` set to its own theme, and a choice made in a guide is remembered
+  by the browser).
   A test fails while `docs/` is older than its sources. The manual's
   screenshots are in `assets/screenshots/` and `assets/screenshots/manual/`.
 

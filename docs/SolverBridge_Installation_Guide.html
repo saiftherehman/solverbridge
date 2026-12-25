@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SolverBridge Installation</title>
 <style>
-  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; }
+  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; --code-bg:#1f2630; }
+  /* dark: when the browser reports it (unless light was chosen), or when dark was chosen */
   @media (prefers-color-scheme: dark) {
-    :root { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; }
+    :root:not([data-theme="light"]) { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; --code-bg:#111417; }
   }
+  :root[data-theme="dark"] { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; --code-bg:#111417; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "DejaVu Sans","Segoe UI",Arial,sans-serif; }
   .page { max-width: 980px; margin: 0 auto; padding: 30px 20px 70px; }
@@ -21,16 +23,56 @@
   table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
   th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
   th { background: var(--panel); }
-  pre { background:#1f2630; color:#e8edf3; padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px "DejaVu Sans Mono",Consolas,monospace; }
+  pre { background:var(--code-bg); color:#e8edf3; padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px "DejaVu Sans Mono",Consolas,monospace; }
   code { background: var(--panel); padding: 1px 4px; border-radius: 3px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
   pre code { background: none; padding: 0; }
   a { color: var(--accent); }
   .note { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; margin: 12px 0; }
   @media print { h2, h3 { page-break-after: avoid; } table, pre { page-break-inside: avoid; } }
-  @media (prefers-color-scheme: dark) { pre { background:#111417; } }
 </style>
 </head>
 <body>
+<!-- theme control, added to every guide by scripts/build_docs.py (icons: Lucide, ISC licence) -->
+<style>
+  .theme-switch { position:fixed; top:10px; right:12px; z-index:10; display:flex; gap:2px; padding:2px;
+                  background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  .theme-switch button { line-height:0; padding:4px; border:1px solid transparent; border-radius:4px;
+                         background:none; color:var(--ink); cursor:pointer; }
+  .theme-switch button[aria-pressed="true"] { border-color:var(--accent); }
+  .theme-switch button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .theme-switch svg { width:18px; height:18px; }
+  @media print { .theme-switch { display:none; } }
+</style>
+<div class="theme-switch" role="group" aria-label="Colour theme">
+  <button type="button" data-theme-choice="light" title="Light" aria-label="Light"><svg class="lucide lucide-sun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg></button>
+  <button type="button" data-theme-choice="dark" title="Dark" aria-label="Dark"><svg class="lucide lucide-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></button>
+  <button type="button" data-theme-choice="system" title="Follow the system's light or dark setting"
+          aria-label="Follow the system's light or dark setting"><svg class="lucide lucide-monitor" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" /></svg></button>
+</div>
+<script>
+  (function () {
+    // the theme: from SolverBridge (?theme= in the address, or handed on by the page that opened this
+    // one), else the last choice made in a guide, else the browser's light or dark setting
+    var KEY = "solverbridge-guide-theme";
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll(".theme-switch button");
+    function remember(value) { try { localStorage.setItem(KEY, value); } catch (e) {} }
+    function remembered() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function apply(value) {
+      if (value === "light" || value === "dark") { root.setAttribute("data-theme", value); }
+      else { root.removeAttribute("data-theme"); value = "system"; }
+      window.SB_THEME = value;
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-choice") === value)); });
+    }
+    var given = new URLSearchParams(location.search).get("theme") || window.SB_THEME;
+    if (given) { remember(given); }
+    apply(given || remembered() || "system");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () { var v = b.getAttribute("data-theme-choice"); remember(v); apply(v); });
+    });
+  })();
+</script>
+
 <div class="page">
 <div class="title"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8dGl0bGU+U29sdmVyQnJpZGdlPC90aXRsZT4KICA8IS0tIHRpbGUgLS0+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTMiIGZpbGw9IiMxZjVmYTgiLz4KICA8IS0tIGZsb3cgcGFzc2luZyBhcm91bmQgdGhlIGVsZW1lbnQgKENGRCkgLS0+CiAgPHBhdGggZD0iTTggNDAgQyAxOCA1OCwgNDYgNTgsIDU2IDQwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmMmE5M2IiIHN0cm9rZS13aWR0aD0iMy4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNOCAyNCBDIDE4IDYsIDQ2IDYsIDU2IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmMmE5M2IiIHN0cm9rZS13aWR0aD0iMy4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8IS0tIGhleGFoZWRyYWwgZmluaXRlIGVsZW1lbnQgd2l0aCBpdHMgbm9kZXMgKHN0cnVjdHVyZXMpIC0tPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTTMyIDE5IEw0NSAyNiBWNDAgTDMyIDQ3IEwxOSA0MCBWMjYgWiIvPgogICAgPHBhdGggZD0iTTE5IDI2IEwzMiAzMyBMNDUgMjYgTTMyIDMzIFY0NyIvPgogIDwvZz4KICA8ZyBmaWxsPSIjZmZmZmZmIj4KICAgIDxjaXJjbGUgY3g9IjMyIiBjeT0iMTkiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjQ1IiBjeT0iMjYiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjQ1IiBjeT0iNDAiIHI9IjIuNSIvPgogICAgPGNpcmNsZSBjeD0iMzIiIGN5PSI0NyIgcj0iMi41Ii8+PGNpcmNsZSBjeD0iMTkiIGN5PSI0MCIgcj0iMi41Ii8+PGNpcmNsZSBjeD0iMTkiIGN5PSIyNiIgcj0iMi41Ii8+CiAgICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjMzIiByPSIyLjUiLz4KICA8L2c+Cjwvc3ZnPgo=" width="48" height="48" alt="SolverBridge logo"><h1>SolverBridge: Downloads and Installation</h1></div>
 <div class="meta">Alternatives to LS-DYNA, PAM-CRASH, Abaqus, Nastran and commercial CFD codes for learning and for small models. Everything here is free: solvers, pre- and post-processing. Commands are given for <b>Ubuntu 22.04 / 24.04 / 26.04</b> and for <b>RHEL / Rocky / CentOS 8 and newer</b>.</div>

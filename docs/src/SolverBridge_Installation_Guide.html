@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SolverBridge Installation</title>
 <style>
-  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; }
+  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; --code-bg:#1f2630; }
+  /* dark: when the browser reports it (unless light was chosen), or when dark was chosen */
   @media (prefers-color-scheme: dark) {
-    :root { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; }
+    :root:not([data-theme="light"]) { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; --code-bg:#111417; }
   }
+  :root[data-theme="dark"] { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; --code-bg:#111417; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "DejaVu Sans","Segoe UI",Arial,sans-serif; }
   .page { max-width: 980px; margin: 0 auto; padding: 30px 20px 70px; }
@@ -21,13 +23,12 @@
   table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
   th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
   th { background: var(--panel); }
-  pre { background:#1f2630; color:#e8edf3; padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px "DejaVu Sans Mono",Consolas,monospace; }
+  pre { background:var(--code-bg); color:#e8edf3; padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px "DejaVu Sans Mono",Consolas,monospace; }
   code { background: var(--panel); padding: 1px 4px; border-radius: 3px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
   pre code { background: none; padding: 0; }
   a { color: var(--accent); }
   .note { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; margin: 12px 0; }
   @media print { h2, h3 { page-break-after: avoid; } table, pre { page-break-inside: avoid; } }
-  @media (prefers-color-scheme: dark) { pre { background:#111417; } }
 </style>
 </head>
 <body>

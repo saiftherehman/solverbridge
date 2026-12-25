@@ -4,8 +4,10 @@
 Pictures are embedded as data addresses, so a page works as a single file (a snap or Flatpak
 browser gets only the page it opens, not the folders around it). For the same reason a page that
 links to another guide carries that guide inside it and opens it from there (PAGE_SCRIPT); the
-plain link stays for browsers without scripts. @VERSION@ becomes the version from VERSION. The
-PDF is printed with Chrome or Chromium when one is installed.
+plain link stays for browsers without scripts. Every page gets the theme control from
+docs/src/parts/theme_switch.html (light, dark or the browser's setting; SolverBridge passes its own
+theme as ?theme=). @VERSION@ becomes the version from VERSION. The PDF is printed with Chrome or
+Chromium when one is installed.
 
   python3 scripts/build_docs.py          (from the project folder)
 """
@@ -23,6 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SOURCES = os.path.join(ROOT, "docs", "src")
 OUT = os.path.join(ROOT, "docs")
+THEME_SWITCH = os.path.join(SOURCES, "parts", "theme_switch.html")
+ICONS = os.path.join(ROOT, "assets", "icons")
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
 PDF_TIMEOUT = 120                 # seconds
 PAGE_SCRIPT = """<script type="application/json" id="embedded-pages">%s</script>
@@ -35,7 +39,10 @@ PAGE_SCRIPT = """<script type="application/json" id="embedded-pages">%s</script>
         if (!data) { return; }
         event.preventDefault();
         var bytes = Uint8Array.from(atob(data), function (c) { return c.charCodeAt(0); });
-        window.location.href = URL.createObjectURL(new Blob([bytes], {type: "text/html"}));
+        // hand the current theme on: the opened page has no address of its own to read it from
+        var html = new TextDecoder().decode(bytes).replace("<head>",
+            "<head><script>window.SB_THEME = " + JSON.stringify(window.SB_THEME || "system") + ";<\\/script>");
+        window.location.href = URL.createObjectURL(new Blob([html], {type: "text/html"}));
       });
     });
   })();
@@ -48,10 +55,23 @@ def version():
         return f.read().strip()
 
 
+def icon(name):
+    """A Lucide icon as inline SVG (it draws in the text colour through currentColor)."""
+    with open(os.path.join(ICONS, name + ".svg")) as f:
+        svg = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
+    return re.sub(r"\s+", " ", svg).replace("> <", "><").strip()
+
+
+def theme_switch():
+    with open(THEME_SWITCH) as f:
+        return re.sub(r"@ICON:([a-z-]+)@", lambda m: icon(m.group(1)), f.read())
+
+
 def build(source):
     """The finished page for one source file."""
     with open(source) as f:
         text = f.read().replace("@VERSION@", version())
+    text = text.replace("<body>", "<body>\n" + theme_switch(), 1)
 
     def embed(match):
         path = os.path.normpath(os.path.join(os.path.dirname(source), match.group(2)))

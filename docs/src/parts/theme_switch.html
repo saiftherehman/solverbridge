@@ -1,0 +1,40 @@
+<!-- theme control, added to every guide by scripts/build_docs.py (icons: Lucide, ISC licence) -->
+<style>
+  .theme-switch { position:fixed; top:10px; right:12px; z-index:10; display:flex; gap:2px; padding:2px;
+                  background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  .theme-switch button { line-height:0; padding:4px; border:1px solid transparent; border-radius:4px;
+                         background:none; color:var(--ink); cursor:pointer; }
+  .theme-switch button[aria-pressed="true"] { border-color:var(--accent); }
+  .theme-switch button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .theme-switch svg { width:18px; height:18px; }
+  @media print { .theme-switch { display:none; } }
+</style>
+<div class="theme-switch" role="group" aria-label="Colour theme">
+  <button type="button" data-theme-choice="light" title="Light" aria-label="Light">@ICON:sun@</button>
+  <button type="button" data-theme-choice="dark" title="Dark" aria-label="Dark">@ICON:moon@</button>
+  <button type="button" data-theme-choice="system" title="Follow the system's light or dark setting"
+          aria-label="Follow the system's light or dark setting">@ICON:monitor@</button>
+</div>
+<script>
+  (function () {
+    // the theme: from SolverBridge (?theme= in the address, or handed on by the page that opened this
+    // one), else the last choice made in a guide, else the browser's light or dark setting
+    var KEY = "solverbridge-guide-theme";
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll(".theme-switch button");
+    function remember(value) { try { localStorage.setItem(KEY, value); } catch (e) {} }
+    function remembered() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function apply(value) {
+      if (value === "light" || value === "dark") { root.setAttribute("data-theme", value); }
+      else { root.removeAttribute("data-theme"); value = "system"; }
+      window.SB_THEME = value;
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-choice") === value)); });
+    }
+    var given = new URLSearchParams(location.search).get("theme") || window.SB_THEME;
+    if (given) { remember(given); }
+    apply(given || remembered() || "system");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () { var v = b.getAttribute("data-theme-choice"); remember(v); apply(v); });
+    });
+  })();
+</script>
