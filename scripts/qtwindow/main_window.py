@@ -1,26 +1,30 @@
 """The Qt main window: three sections (Install tools, Convert a model, Run a simulation) switched in
 the top bar, with the Theme, Manual and About buttons on the right.
 
-The Install and Run sections are still in the GTK window; they move here next.
+The Run section is still in the GTK window; it moves here next.
 """
 
 import os
 
-from PySide6.QtCore import QSettings, Qt, QUrl
+from PySide6.QtCore import QSettings, QSize, Qt, QUrl
 from PySide6.QtGui import QActionGroup, QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMenu, QPushButton,
-                               QStackedWidget, QVBoxLayout, QWidget)
+                               QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import platforms
 
-from . import theme
+from . import icons, theme
 from .about_dialog import AboutDialog
 from .convert_page import ConvertPage
+from .install_page import InstallPage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))   # project folder
 LOGO = os.path.join(ROOT, "assets", "logo.svg")
-MANUAL = os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")    # until the manual exists
+INTRO_GUIDE = os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")
+MANUAL = INTRO_GUIDE                     # until the manual exists
 SETTINGS_FILE = os.path.join(platforms.CONFIG_DIR, "window.ini")
+ICON_SIZE = 20                   # pixels, top bar buttons
+THEME_ICONS = {"system": "sun-moon", "light": "sun", "dark": "moon"}
 SECTIONS = (("install", "Install tools"), ("convert", "Convert a model"), ("run", "Run a simulation"))
 
 
@@ -43,9 +47,10 @@ class MainWindow(QMainWindow):
         self.settings = QSettings(SETTINGS_FILE, QSettings.IniFormat)
 
         self.pages = QStackedWidget()
-        self.convert_page = ConvertPage(platforms.install_dir, self.show_run)
+        self.install_page = InstallPage(INTRO_GUIDE)
+        self.convert_page = ConvertPage(self.install_page.install_dir, self.show_run)
         self.page_index = {}
-        for key, widget in (("install", not_here_yet("Installing tools")), ("convert", self.convert_page),
+        for key, widget in (("install", self.install_page), ("convert", self.convert_page),
                             ("run", not_here_yet("Running a simulation"))):
             self.page_index[key] = self.pages.addWidget(widget)
 
@@ -85,8 +90,8 @@ class MainWindow(QMainWindow):
             setattr(self, "%s_button" % key, button)
         row.addStretch(1)
 
-        self.theme_button = QPushButton()
-        self.theme_button.setToolTip("Light or dark window, or follow the system")
+        self.theme_button = QToolButton()
+        self.theme_button.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(self.theme_button)
         group = QActionGroup(menu)
         self.theme_actions = {}
@@ -97,14 +102,19 @@ class MainWindow(QMainWindow):
             group.addAction(action)
             self.theme_actions[key] = action
         self.theme_button.setMenu(menu)
-        manual = QPushButton("Manual")
-        manual.setToolTip("Open the manual (F1)")
-        manual.clicked.connect(self.open_manual)
-        about_button = QPushButton("About")
-        about_button.setToolTip("Version, links and the licence of each tool")
-        about_button.clicked.connect(lambda: AboutDialog(self, LOGO).exec())
-        for widget in (self.theme_button, manual, about_button):
-            row.addWidget(widget)
+        self.manual_button = QToolButton()
+        self.manual_button.setToolTip("Manual (F1)")
+        self.manual_button.setAccessibleName("Manual")
+        self.manual_button.clicked.connect(self.open_manual)
+        self.about_button = QToolButton()
+        self.about_button.setToolTip("About SolverBridge: version, links and the licence of each tool")
+        self.about_button.setAccessibleName("About SolverBridge")
+        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO).exec())
+        for button in (self.theme_button, self.manual_button, self.about_button):
+            button.setProperty("icon_only", True)
+            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+            button.setAutoRaise(True)
+            row.addWidget(button)
         return bar
 
     # ------------------------------------------------------------ sections
@@ -128,11 +138,18 @@ class MainWindow(QMainWindow):
         self.mode = mode if mode in dict(theme.MODES) else "system"
         theme.apply(QApplication.instance(), self.mode)
         self.theme_actions[self.mode].setChecked(True)
-        self.theme_button.setText("Theme: %s" % dict(theme.MODES)[self.mode])
+        color = theme.COLORS[theme.resolve(self.mode)]["text"]
+        name = dict(theme.MODES)[self.mode]
+        self.theme_button.setIcon(icons.icon(THEME_ICONS[self.mode], color, ICON_SIZE))
+        self.theme_button.setToolTip("Theme: %s (light, dark or follow the system)" % name)
+        self.theme_button.setAccessibleName("Theme: %s" % name)
+        self.manual_button.setIcon(icons.icon("book-open", color, ICON_SIZE))
+        self.about_button.setIcon(icons.icon("info", color, ICON_SIZE))
 
     def open_manual(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(MANUAL))
 
     def closeEvent(self, event):
+        self.install_page.shutdown()
         self.convert_page.shutdown()
         super().closeEvent(event)

@@ -8,15 +8,17 @@ Labels get a tone (dim, run, ok, fail: the shared style keys) through set_tone()
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
 
+from . import icons
+
 MODES = (("system", "System"), ("light", "Light"), ("dark", "Dark"))
 
-# text colours meet WCAG AA (4.5:1) on their window and base colours
+# text colours meet WCAG AA (4.5:1) on their window and base colours, control borders 3:1
 COLORS = {
     "light": {"window": "#f4f3f1", "base": "#ffffff", "alt": "#f8f8f7", "text": "#1d2733", "dim": "#56606c",
-              "line": "#cdd3da", "button": "#e9e8e5", "accent": "#1f5fa8", "on_accent": "#ffffff",
+              "line": "#cdd3da", "control": "#76808c", "button": "#e9e8e5", "accent": "#1f5fa8", "on_accent": "#ffffff",
               "ok": "#2e7d32", "fail": "#c62828", "run": "#1f5fa8", "link": "#1f5fa8"},
     "dark": {"window": "#25282c", "base": "#1c1f22", "alt": "#212428", "text": "#e6e8eb", "dim": "#a7afb9",
-             "line": "#40464d", "button": "#33373c", "accent": "#6aa5e6", "on_accent": "#0e1620",
+             "line": "#40464d", "control": "#8d96a0", "button": "#33373c", "accent": "#6aa5e6", "on_accent": "#0e1620",
              "ok": "#81c784", "fail": "#ef9a9a", "run": "#90caf9", "link": "#90caf9"},
 }
 
@@ -32,6 +34,14 @@ QPushButton[section="true"]:checked { background: %(accent)s; color: %(on_accent
 QPushButton[primary="true"] { background: %(accent)s; color: %(on_accent)s; border: 1px solid %(accent)s;
                               padding: 5px 14px; border-radius: 3px; }
 QPushButton[primary="true"]:disabled { background: %(button)s; color: %(dim)s; border-color: %(line)s; }
+QListWidget::item:selected { background: %(button)s; border-left: 3px solid %(accent)s; }
+QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid %(control)s; border-radius: 3px;
+                       background: %(base)s; }
+QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url(%(check)s); }
+QCheckBox::indicator:disabled { border-color: %(line)s; }
+QToolButton[icon_only="true"] { border: 1px solid transparent; border-radius: 4px; padding: 4px; }
+QToolButton[icon_only="true"]:hover { border-color: %(line)s; background: %(button)s; }
+QToolButton[icon_only="true"]::menu-indicator { image: none; width: 0; }
 QPlainTextEdit[log="true"] { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10pt; }
 """
 
@@ -56,7 +66,7 @@ def apply(app, mode):
     for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
         pal.setColor(QPalette.Disabled, role, QColor(c["dim"]))
     app.setPalette(pal)
-    app.setStyleSheet(STYLE_SHEET % c)
+    app.setStyleSheet(STYLE_SHEET % dict(c, check=icons.file("check", c["on_accent"])))
 
 
 def set_tone(label, tone):

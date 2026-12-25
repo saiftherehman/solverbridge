@@ -35,11 +35,11 @@ import about                                              # noqa: E402
 from gtk_style import set_style                           # noqa: E402
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
 from run_page import RunPage                              # noqa: E402  (also puts runner/ on the path)
-from tool_status import NOT_HERE, describe, installed_tools, tool_status   # noqa: E402
+from tool_status import describe, installed_tools, outside_note, skip_question, tool_status   # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "installer"))
 import catalog                                            # noqa: E402
 import platforms                                          # noqa: E402
-from tracking import INSTALL_TEXT, InstallProgress        # noqa: E402
+from tracking import INSTALL_TEXT, STOPPED, InstallProgress, end_message   # noqa: E402
 ROOT = os.path.dirname(HERE)                              # project folder
 DOWNLOAD_SCRIPT = os.path.join(HERE, "installer", "download.py")
 INSTALL_SCRIPT = os.path.join(HERE, "installer", "install.py")
@@ -289,22 +289,17 @@ class InstallerWindow(Gtk.ApplicationWindow):
         """Mark each tool: installed here, found elsewhere on this computer, or found but not starting."""
         install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
         done = installed_tools(install_dir)
-        outside = []
+        statuses = {}
         for tool_id, label in self.installed_labels.items():
-            status = tool_status(tool_id, install_dir, done)
+            status = statuses[tool_id] = tool_status(tool_id, install_dir, done)
             text, style, tip = describe(status, install_dir)
             label.set_text(text)
             label.set_tooltip_text(tip)
             set_style(label, style)
             self.remove_buttons[tool_id].set_visible(status.state == "installed")
-            if status.state in ("elsewhere", "older", "broken") and tool_id != "reports":
-                outside.append(os.path.dirname(os.path.dirname(status.path)))      # .../bin/ccx -> ...
-        self.outside_note.set_visible(bool(outside))
-        if outside:
-            self.outside_note.set_text(
-                "Tools marked elsewhere, older here or won't start were found in %s, outside the install folder below. "
-                "Hover over them for details. Install them here to manage them with SolverBridge."
-                % ", ".join(sorted(set(p.replace(os.path.expanduser("~"), "~") for p in outside))[:3]))
+        note = outside_note(statuses)
+        self.outside_note.set_visible(bool(note))
+        self.outside_note.set_text(note or "")
 
     def selected_tools(self):
         return [t for t, check in self.tool_checks.items() if check.get_active()]
@@ -444,7 +439,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 self.finish("Uninstall stopped with an error", "Open Details for the reason.")
         elif self.stopped:
             self.after_install = None
-            self.finish("Stopped", "Stopped by you. Downloads resume where they left off next time.")
+            self.finish(*STOPPED)
         elif self.phase == "download":
             self.progress.download_ended()
             self.phase = "install"
@@ -458,13 +453,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 self.update_installed()
                 self.sections.set_visible_child_name("run")
                 GLib.idle_add(lambda: (self.run_page.tool_installed(), False)[1])
-            if returncode == 0 and not failed:
-                self.finish("Finished", "Everything is installed. Open a new terminal to use the commands.")
-            elif failed:
-                self.finish("Finished with problems",
-                            "Not installed: %s. Open Details for the reason." % ", ".join(failed))
-            else:
-                self.finish("Finished with problems", "The installer stopped with an error. Open Details.")
+            self.finish(*end_message(failed, returncode))
         return False
 
     def finish(self, title, message):
@@ -483,17 +472,13 @@ class InstallerWindow(Gtk.ApplicationWindow):
         install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
         done = installed_tools(install_dir)
         statuses = {t: tool_status(t, install_dir, done) for t in selection}
-        here = [t for t in selection if statuses[t].state in ("installed", "elsewhere")]
-        if not here:
+        question = skip_question(selection, statuses, {t: self.tools[t][0] for t in selection})
+        if question is None:
             return selection
-        name = lambda t: self.tools[t][0]                                        # noqa: E731
-        rest = [t for t in selection if t not in here]
+        _here, rest, text = question
         dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.QUESTION,
                                    text="Some tools are already on this computer")
-        lines = ["Already here, skipped: " + ", ".join(name(t) for t in here) + "."]
-        if rest:
-            lines.append("To install: " + ", ".join("%s (%s)" % (name(t), NOT_HERE[statuses[t].state]) for t in rest) + ".")
-        dialog.format_secondary_text("\n\n".join(lines))
+        dialog.format_secondary_text(text)
         again = Gtk.CheckButton(label="Install the ones already here again anyway (SolverBridge's own copy)")
         dialog.get_message_area().pack_start(again, False, False, 0)
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL,

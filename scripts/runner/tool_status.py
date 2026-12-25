@@ -97,6 +97,32 @@ NOT_HERE = {"older": "only the older OpenRadioss is here", "broken": "the one he
             "partial": "only partly here", "missing": "not on this computer"}
 
 
+def outside_note(statuses):
+    """The note under the tool list when tools were found outside the install folder, else None.
+    statuses: {tool id: Status}."""
+    outside = sorted({os.path.dirname(os.path.dirname(st.path)).replace(os.path.expanduser("~"), "~")
+                      for tool_id, st in statuses.items()
+                      if st.state in ("elsewhere", "older", "broken") and tool_id != "reports"})   # .../bin/ccx -> ...
+    if not outside:
+        return None
+    return ("Tools marked elsewhere, older here or won't start were found in %s, outside the install folder below. "
+            "Hover over them for details. Install them here to manage them with SolverBridge."
+            % ", ".join(outside[:3]))
+
+
+def skip_question(selection, statuses, names):
+    """Before installing: (tools already here, tools to install, the question's text), or None when
+    nothing is here yet. names: {tool id: name}."""
+    here = [t for t in selection if present(statuses[t])]
+    if not here:
+        return None
+    rest = [t for t in selection if t not in here]
+    lines = ["Already here, skipped: " + ", ".join(names[t] for t in here) + "."]
+    if rest:
+        lines.append("To install: " + ", ".join("%s (%s)" % (names[t], NOT_HERE[statuses[t].state]) for t in rest) + ".")
+    return here, rest, "\n\n".join(lines)
+
+
 def describe(status, install_dir):
     """(label, style, tooltip) for the Install page. style is a shared key: dim, ok or fail."""
     return {

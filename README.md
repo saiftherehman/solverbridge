@@ -300,9 +300,12 @@ tables and plots only.
 ### New window (in progress)
 
 A new window built with Qt replaces the current GTK one step by step, so
-SolverBridge can run on Windows too. It has the Convert page so far, a
-**Theme** button (System, Light or Dark, remembered) and a **Manual** button
-(also F1, for now it opens the introduction). To try it from the project
+SolverBridge can run on Windows too. It has the Install and Convert pages
+so far (Run follows) and three buttons on the right of the top bar: the sun
+or moon picks the theme (System, Light or Dark, remembered), the book opens
+the manual (also F1; for now the introduction) and the i opens About. On
+Windows the Remove and Uninstall buttons are hidden until those steps exist
+there. To try it from the project
 folder (needs Python 3.10 or newer, about 250 MB for Qt, and on Ubuntu the
 `python3-venv` package):
 
@@ -366,7 +369,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
 | `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
 | `scripts/solverbridge_qt.py` | Starts the new Qt window |
-| `scripts/qtwindow/` | The Qt window: `main_window.py` (sections, Theme, Manual and About buttons), `theme.py` (light and dark colours), `convert_page.py`, `about_dialog.py` |
+| `scripts/qtwindow/` | The Qt window: `main_window.py` (sections, Theme, Manual and About buttons), `theme.py` (light and dark colours), `icons.py` (the icons in the theme's colour), `install_page.py`, `convert_page.py`, `about_dialog.py`, `processes.py` (starts the scripts, Stop ends them with everything they started) |
 | `requirements-qt.txt` | PySide6-Essentials for the Qt window, pinned with the hashes of every wheel |
 | `scripts/gtk_style.py` | The shared style keys (dim, run, ok, fail) as CSS classes of the GTK window |
 | `scripts/runner/` | No window toolkit, shared by the windows: `jobs.py` (one run in the queue: state, timing, `run.json`), `doc_settings.py` (document formats, author fields, remembered settings, logo), `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is, and its text on the Install page), `doc_libs.py` (which Python can make the documents) |
@@ -375,6 +378,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `choices.py` (what the Convert page shows and reads, for both windows), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by `setup.sh`, `remove_tools.sh` and `uninstall.sh`: tracks to tools, default folders, app locations |
 | `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
+| `assets/icons/` | Icons of the Qt window from Lucide (ISC licence, in `assets/icons/LICENSE`) |
 | `assets/` | Logo (`logo.svg`, and `logo-128.png` for the optional credit in documents), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
 
 ## Where to change things
@@ -440,6 +444,10 @@ Everything is installed into `~/solverbridge`, downloads go to
   Manual button opens: `MANUAL` in `scripts/qtwindow/main_window.py`. The
   Theme choice is saved in `window.ini` in the settings folder
   (`~/.config/solverbridge` on Linux).
+- **Icons of the Qt window:** SVG files in `assets/icons/` drawn with
+  `stroke="currentColor"` (Lucide style), which `icons.py` replaces with the
+  theme's text colour. Which icon each button uses: `THEME_ICONS` and the
+  `icons.icon(...)` calls in `scripts/qtwindow/main_window.py`.
 - **Qt version:** `requirements-qt.txt` (version and the hash of each wheel
   from PyPI).
 - **Document formats and author fields:** the constants at the top of
@@ -469,7 +477,9 @@ SolverBridge is released under the MIT licence (see `LICENSE`).
 
 It contains no code of the tools it sets up. It downloads each tool from its
 official source and runs it as a separate program, so every tool keeps its
-own licence and the MIT licence covers only SolverBridge's own files.
+own licence and the MIT licence covers only SolverBridge's own files. The
+icons of the new window come from Lucide and keep their ISC licence
+(`assets/icons/LICENSE`).
 
 | Tool or library | Licence | Source |
 |---|---|---|
@@ -485,6 +495,8 @@ own licence and the MIT licence covers only SolverBridge's own files.
 | reportlab | BSD | conda-forge |
 | matplotlib | PSF-based (Matplotlib licence) | conda-forge |
 | PyGObject, GTK 3 (the window) | LGPL-2.1-or-later | the Linux distribution |
+| PySide6 / Qt 6 (the new window) | LGPL-3.0 | pypi.org/project/PySide6-Essentials |
+| Lucide icons (the new window, bundled) | ISC | lucide.dev |
 
 These licences cover the programs; they set no conditions on the models you
 run with them or the results you get.

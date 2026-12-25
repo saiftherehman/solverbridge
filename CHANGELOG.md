@@ -11,23 +11,34 @@ Changed
   Tests in `tests/test_window_logic.py`.
 - The Convert page's table and output parsing moved to
   `scripts/converter/choices.py`, shared by both windows.
+- Which tools to skip, the note about tools found elsewhere and the end
+  messages of an install moved to `runner/tool_status.py` and
+  `installer/tracking.py`, used by both windows.
 
 Added
 - New Qt window, in progress (`scripts/solverbridge_qt.py`,
   `scripts/qtwindow/`): the three sections in the top bar, the Convert page,
   a Theme button (System, Light, Dark; remembered in `window.ini`), a Manual
   button with F1 and an About dialog. PySide6-Essentials 6.12.1 pinned with
-  hashes in `requirements-qt.txt`. Install and Run pages follow.
+  hashes in `requirements-qt.txt`. The Run page follows.
 - Windows (preview) section in the README and the installation guide:
   installing the tools from the Command Prompt with Python from python.org,
   `truststore`, `download.py` and `install.py`, until the Windows version
   with its own window is ready.
+- Install page in the Qt window: learning tracks, tool states, folders,
+  download and install with a bar per tool, Stop (ends the script and
+  everything it started, also on Windows), Remove and Uninstall (Linux).
+  Checked with a real Gmsh install and a stopped ParaView download.
+- Icon buttons in the Qt window's top bar: sun or moon for the theme, a book
+  for the manual, i for About (Lucide icons, ISC, in `assets/icons/`).
 
 Fixed
 - The logo was missing at the top of the introduction and the installation
   guide when they opened in a snap or Flatpak browser, which gets only the
   page and not the folder next to it. The logo is now embedded in both pages
   (`tests/test_docs.py` checks that it matches `assets/logo.svg`).
+- Unticked checkboxes were almost invisible in the Qt window's light theme;
+  their border now has 3:1 contrast (tested).
 
 ## 0.6.0 (2026-12-24)
 

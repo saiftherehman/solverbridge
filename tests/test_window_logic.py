@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts", "installer"))
 import doc_settings              # noqa: E402
 import jobs                      # noqa: E402
 import tool_status               # noqa: E402
-from tracking import InstallProgress   # noqa: E402
+from tracking import InstallProgress, end_message   # noqa: E402
 
 STYLES = {"dim", "run", "ok", "fail"}
 
@@ -67,6 +67,11 @@ class Progress(Temp):
         p = self.progress()
         self.assertEqual(p.install_ended(), ["Gmsh", "CalculiX"])
         self.assertEqual(p.states["gmsh"].inst, "missing")
+
+    def test_end_message(self):
+        self.assertEqual(end_message([], 0)[0], "Finished")
+        self.assertIn("Gmsh", end_message(["Gmsh"], 0)[1])
+        self.assertEqual(end_message([], 1)[0], "Finished with problems")
 
     def test_overall(self):
         p = self.progress()
@@ -134,6 +139,25 @@ class ToolTexts(unittest.TestCase):
             tool_status.Status("broken", "/opt/x/bin/ccx", ["libgfortran.so.5"]), "/i")[2])
         self.assertTrue(set(tool_status.NOT_HERE) | {"installed", "elsewhere"} >=
                         {"installed", "elsewhere", "older", "broken", "partial", "missing"})
+
+
+    def test_outside_note(self):
+        home = os.path.expanduser("~")
+        statuses = {"ccx": tool_status.Status("elsewhere", os.path.join(home, "free_solvers", "bin", "ccx")),
+                    "gmsh": tool_status.Status("installed"),
+                    "reports": tool_status.Status("elsewhere", "/usr/bin/python3")}
+        note = tool_status.outside_note(statuses)
+        self.assertIn(os.path.join("~", "free_solvers"), note)
+        self.assertNotIn("/usr", note)                  # the documents' Python is not a tool folder
+        self.assertIsNone(tool_status.outside_note({"gmsh": tool_status.Status("installed")}))
+
+    def test_skip_question(self):
+        statuses = {"ccx": tool_status.Status("elsewhere", "/x/bin/ccx"), "gmsh": tool_status.Status("missing")}
+        names = {"ccx": "CalculiX", "gmsh": "Gmsh"}
+        here, rest, text = tool_status.skip_question(["ccx", "gmsh"], statuses, names)
+        self.assertEqual((here, rest), (["ccx"], ["gmsh"]))
+        self.assertIn("Gmsh (not on this computer)", text)
+        self.assertIsNone(tool_status.skip_question(["gmsh"], statuses, names))
 
 
 if __name__ == "__main__":
