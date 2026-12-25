@@ -3,6 +3,8 @@
 # setup.sh - start here
 #   ./setup.sh               installs the app (menu entry "SolverBridge",
 #                            command solverbridge) and opens its window
+#                            (the Qt window, installed on the first run; the
+#                            GTK window where Qt cannot run)
 #   ./setup.sh <track>       the same in the terminal: download and install a
 #                            track (design, nvh, crash, cfd, all); tools already
 #                            on this computer are skipped (--reinstall: install anyway)
@@ -80,7 +82,16 @@ if [ $# -gt 0 ]; then
     exec python3 "$HERE/installer/install.py" $WANT
 fi
 
-# window mode: needs Python 3 with GTK 3 (PyGObject), standard on Linux desktops
+# window mode: the Qt window from its own environment, made once from a terminal (about 85 MB);
+# started from the menu without it, or with SOLVERBRIDGE_WINDOW=gtk, the GTK window opens
+if [ "${SOLVERBRIDGE_WINDOW:-qt}" != "gtk" ]; then
+    if ! QT_PYTHON=$(python3 "$HERE/qt_env.py" check) && [ -t 1 ]; then
+        python3 "$HERE/qt_env.py" install && QT_PYTHON=$(python3 "$HERE/qt_env.py" check)
+    fi
+    [ -n "$QT_PYTHON" ] && exec "$QT_PYTHON" "$HERE/solverbridge_qt.py"
+fi
+
+# the GTK window: needs Python 3 with GTK 3 (PyGObject), standard on Linux desktops
 if python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
     exec python3 "$HERE/solverbridge_gui.py"
 fi

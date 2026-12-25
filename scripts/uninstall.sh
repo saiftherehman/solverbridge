@@ -32,6 +32,7 @@ echo "SolverBridge will be removed:"
 echo "  application   $APP_DIR"
 echo "  menu entry    $DESKTOP_FILE"
 echo "  command       $LAUNCHER"
+[ -d "$QT_ENV" ] && echo "  Qt window     $QT_ENV ($(du -sh "$QT_ENV" 2>/dev/null | cut -f1))"
 [ -z "$KEEP_TOOLS" ]     && for d in "${INSTALL_DIRS[@]}";  do [ -d "$d" ] && echo "  tools         $d ($(du -sh "$d" 2>/dev/null | cut -f1))"; done
 [ -z "$KEEP_DOWNLOADS" ] && for d in "${DOWNLOAD_DIRS[@]}"; do [ -d "$d" ] && echo "  downloads     $d ($(du -sh "$d" 2>/dev/null | cut -f1))"; done
 if [ -z "$YES" ]; then
@@ -80,6 +81,7 @@ rm -f "$DESKTOP_FILE" "$OLD_DESKTOP_FILE" && echo "removed  menu entry"
 rm -f "$SYMBOLIC_ICON"
 [ -L "$LAUNCHER" ] && rm -f "$LAUNCHER" && echo "removed  command $LAUNCHER"
 rm -rf "$CONFIG_DIR"
+remove_dir "$QT_ENV"
 
 if [ ${#KEPT[@]} -gt 0 ]; then
     echo

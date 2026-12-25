@@ -3,6 +3,12 @@
 ## Unreleased
 
 Changed
+- The menu entry and the `solverbridge` command open the Qt window. The
+  first `./setup.sh` from a terminal installs it into
+  `~/.local/share/solverbridge-qt` (`scripts/qt_env.py`, pinned hashes); the
+  GTK window opens where Qt cannot run (Python before 3.10, glibc before
+  2.34 as on RHEL 8), from the menu before Qt is installed, or with
+  `SOLVERBRIDGE_WINDOW=gtk`. Uninstall removes the Qt folder too.
 - The window's logic that needs no GTK moved into shared modules, so the
   coming Qt window uses the same rules: `scripts/installer/tracking.py`
   (installer progress per tool), `scripts/runner/jobs.py` (runs in the queue),
