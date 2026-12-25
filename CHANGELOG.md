@@ -23,6 +23,12 @@ Added
   `truststore`, `download.py` and `install.py`, until the Windows version
   with its own window is ready.
 
+Fixed
+- The logo was missing at the top of the introduction and the installation
+  guide when they opened in a snap or Flatpak browser, which gets only the
+  page and not the folder next to it. The logo is now embedded in both pages
+  (`tests/test_docs.py` checks that it matches `assets/logo.svg`).
+
 ## 0.6.0 (2026-12-24)
 
 Changed

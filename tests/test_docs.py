@@ -1,0 +1,33 @@
+"""The HTML guides must work as single files: a sandboxed browser (snap, Flatpak) gets only the
+page it opens, not the folder around it, so pictures are embedded and match the assets."""
+
+import base64
+import glob
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+GUIDES = glob.glob(os.path.join(ROOT, "docs", "*.html"))
+
+
+class Guides(unittest.TestCase):
+
+    def test_no_local_files(self):
+        for path in GUIDES:
+            with open(path) as f:
+                sources = re.findall(r'(?:src|href)="([^"#]+)"', f.read())
+            local = [s for s in sources if not s.startswith(("data:", "http://", "https://", "mailto:"))
+                     and not s.endswith(".html")]
+            self.assertEqual(local, [], os.path.basename(path))
+
+    def test_embedded_logo_matches_asset(self):
+        with open(os.path.join(ROOT, "assets", "logo.svg"), "rb") as f:
+            logo = "data:image/svg+xml;base64," + base64.b64encode(f.read()).decode()
+        for path in GUIDES:
+            with open(path) as f:
+                self.assertIn(logo, f.read(), os.path.basename(path))
+
+
+if __name__ == "__main__":
+    unittest.main()
