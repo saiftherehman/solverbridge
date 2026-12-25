@@ -8,6 +8,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "converter"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+for folder in ("runner", "installer"):                  # what the window imports
+    sys.path.insert(0, os.path.join(ROOT, "scripts", folder))
 
 import choices                   # noqa: E402
 
@@ -75,17 +77,26 @@ class Guides(unittest.TestCase):
     def test_guides_open_in_the_window_theme(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         import tempfile
+        from PySide6.QtGui import QDesktopServices
         from PySide6.QtWidgets import QApplication
         from qtwindow import main_window
         app = QApplication.instance() or QApplication([])
-        old = main_window.SETTINGS_FILE
-        main_window.SETTINGS_FILE = os.path.join(tempfile.mkdtemp(), "window.ini")
-        self.addCleanup(setattr, main_window, "SETTINGS_FILE", old)
+        folder = tempfile.mkdtemp()
+        for module, name, value in ((main_window, "SETTINGS_FILE", os.path.join(folder, "window.ini")),
+                                    (main_window.platforms, "CONFIG_DIR", folder)):
+            self.addCleanup(setattr, module, name, getattr(module, name))
+            setattr(module, name, value)
+        opened = []
+        self.addCleanup(setattr, QDesktopServices, "openUrl", QDesktopServices.openUrl)
+        QDesktopServices.openUrl = staticmethod(lambda url: opened.append(url) or True)
         window = main_window.MainWindow()
         window.choose_theme("dark")
-        url = window.guide_url(main_window.MANUAL)
-        self.assertEqual(url.query(), "theme=dark")
-        self.assertTrue(url.toLocalFile().endswith("SolverBridge_Manual.html"))
+        window.open_manual()
+        url = opened[-1]
+        self.assertEqual(url.query(), "")                   # a plain file: sandboxed browsers get it
+        with open(url.toLocalFile()) as f:
+            self.assertIn('window.SB_THEME = "dark";', f.read())
+        self.assertTrue(url.toLocalFile().startswith(folder))
         window.close()
         del app
 

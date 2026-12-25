@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
         self.about_button = QToolButton()
         self.about_button.setToolTip("About SolverBridge: version, links and the licence of each tool")
         self.about_button.setAccessibleName("About SolverBridge")
-        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO, self.guide_url(MANUAL)).exec())
+        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO, self.open_manual).exec())
         for button in (self.theme_button, self.manual_button, self.about_button):
             button.setProperty("icon_only", True)
             button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
@@ -172,14 +172,24 @@ class MainWindow(QMainWindow):
         self.about_button.setIcon(icons.icon("info", color, ICON_SIZE))
         self.run_page.set_icon_color(color)
 
-    def guide_url(self, path):
-        """A guide's address with the window's theme, so the page opens in the same colours."""
-        url = QUrl.fromLocalFile(path)
-        url.setQuery("theme=" + self.mode)
-        return url
+    def guide_copy(self, path):
+        """A copy of a guide that opens in the window's theme. Opened as a plain file, the desktop
+        hands it to a sandboxed browser (snap, Flatpak) even from a hidden folder; an address with
+        ?theme= added would be passed as a web address the browser cannot read there."""
+        with open(path) as f:
+            text = f.read().replace("<head>", '<head><script>window.SB_THEME = "%s";</script>' % self.mode, 1)
+        folder = os.path.join(platforms.CONFIG_DIR, "guides")
+        os.makedirs(folder, exist_ok=True)
+        copy = os.path.join(folder, os.path.basename(path))
+        with open(copy, "w") as f:
+            f.write(text)
+        return copy
 
     def open_guide(self, path):
-        QDesktopServices.openUrl(self.guide_url(path))
+        try:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(self.guide_copy(path)))
+        except OSError:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(path))      # no copy: the guide as it is
 
     def open_manual(self):
         self.open_guide(MANUAL)

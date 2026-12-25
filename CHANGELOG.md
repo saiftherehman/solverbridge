@@ -64,8 +64,9 @@ Fixed
 - The guides stayed light when the browser did not report the system's dark
   setting (a snap Brave, or a browser set to light). Each guide now has the
   window's sun, moon and monitor control at the top right, opens in the
-  window's theme when SolverBridge opens it, and remembers a choice made in
-  a guide for the others.
+  window's theme when SolverBridge opens it (a copy with the theme set, in
+  `~/.config/solverbridge/guides`, opened as a plain file so sandboxed
+  browsers still get it), and remembers a choice made in a guide.
 - The logo was missing at the top of the introduction and the installation
   guide when they opened in a snap or Flatpak browser, which gets only the
   page and not the folder next to it. The logo is now embedded in both pages
