@@ -5,9 +5,9 @@ the top bar, with the Theme, Manual and About buttons on the right.
 import os
 
 from PySide6.QtCore import QSettings, QSize, QUrl
-from PySide6.QtGui import QActionGroup, QDesktopServices, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMenu, QPushButton,
-                               QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                               QStackedWidget, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 import platforms
 
@@ -20,10 +20,12 @@ from .run_page import RunPage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))   # project folder
 LOGO = os.path.join(ROOT, "assets", "logo.svg")
 INTRO_GUIDE = os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")
-MANUAL = INTRO_GUIDE                     # until the manual exists
+MANUAL = os.path.join(ROOT, "docs", "SolverBridge_Manual.html")      # built from docs/src
 SETTINGS_FILE = os.path.join(platforms.CONFIG_DIR, "window.ini")
 ICON_SIZE = 20                   # pixels, top bar buttons
-THEME_ICONS = {"system": "sun-moon", "light": "sun", "dark": "moon"}
+THEME_ICONS = {"light": "sun", "dark": "moon", "system": "monitor"}
+THEME_ORDER = ("light", "dark", "system")
+THEME_TIPS = {"light": "Light", "dark": "Dark", "system": "Follow the system's light or dark setting"}
 SECTIONS = (("install", "Install tools"), ("convert", "Convert a model"), ("run", "Run a simulation"))
 
 
@@ -84,16 +86,28 @@ class MainWindow(QMainWindow):
 
         self.theme_button = QToolButton()
         self.theme_button.setPopupMode(QToolButton.InstantPopup)
-        menu = QMenu(self.theme_button)
-        group = QActionGroup(menu)
-        self.theme_actions = {}
-        for key, text in theme.MODES:
-            action = menu.addAction(text)
-            action.setCheckable(True)
-            action.triggered.connect(lambda _checked, k=key: self.choose_theme(k))
-            group.addAction(action)
-            self.theme_actions[key] = action
-        self.theme_button.setMenu(menu)
+        # the choice: a row of three icon buttons under the theme button
+        self.theme_menu = QMenu(self.theme_button)
+        row_widget = QWidget()
+        row_layout = QHBoxLayout(row_widget)
+        row_layout.setContentsMargins(6, 6, 6, 6)
+        group = QButtonGroup(row_widget)
+        self.theme_choices = {}
+        for key in THEME_ORDER:
+            choice = QToolButton()
+            choice.setCheckable(True)
+            choice.setProperty("icon_only", True)
+            choice.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+            choice.setToolTip(THEME_TIPS[key])
+            choice.setAccessibleName(THEME_TIPS[key])
+            choice.clicked.connect(lambda _checked, k=key: self.on_theme_choice(k))
+            group.addButton(choice)
+            row_layout.addWidget(choice)
+            self.theme_choices[key] = choice
+        action = QWidgetAction(self.theme_menu)
+        action.setDefaultWidget(row_widget)
+        self.theme_menu.addAction(action)
+        self.theme_button.setMenu(self.theme_menu)
         self.manual_button = QToolButton()
         self.manual_button.setToolTip("Manual (F1)")
         self.manual_button.setAccessibleName("Manual")
@@ -135,6 +149,10 @@ class MainWindow(QMainWindow):
         return True
 
     # ------------------------------------------------------------ theme and manual
+    def on_theme_choice(self, mode):
+        self.theme_menu.close()
+        self.choose_theme(mode)
+
     def choose_theme(self, mode):
         self.settings.setValue("theme", mode)
         self.apply_theme(mode)
@@ -142,8 +160,10 @@ class MainWindow(QMainWindow):
     def apply_theme(self, mode):
         self.mode = mode if mode in dict(theme.MODES) else "system"
         theme.apply(QApplication.instance(), self.mode)
-        self.theme_actions[self.mode].setChecked(True)
         color = theme.COLORS[theme.resolve(self.mode)]["text"]
+        for key, choice in self.theme_choices.items():
+            choice.setChecked(key == self.mode)
+            choice.setIcon(icons.icon(THEME_ICONS[key], color, ICON_SIZE))
         name = dict(theme.MODES)[self.mode]
         self.theme_button.setIcon(icons.icon(THEME_ICONS[self.mode], color, ICON_SIZE))
         self.theme_button.setToolTip("Theme: %s (light, dark or follow the system)" % name)

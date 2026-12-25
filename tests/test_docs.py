@@ -29,5 +29,20 @@ class Guides(unittest.TestCase):
                 self.assertIn(logo, f.read(), os.path.basename(path))
 
 
+    def test_built_pages_match_their_sources(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import build_docs
+        for source in glob.glob(os.path.join(ROOT, "docs", "src", "*.html")):
+            with open(os.path.join(ROOT, "docs", os.path.basename(source))) as f:
+                self.assertEqual(f.read(), build_docs.build(source),
+                                 "%s is older than its source: python3 scripts/build_docs.py" % os.path.basename(source))
+
+    def test_window_opens_the_manual(self):
+        with open(os.path.join(ROOT, "scripts", "qtwindow", "main_window.py")) as f:
+            self.assertIn('"SolverBridge_Manual.html"', f.read())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "SolverBridge_Manual.html")))
+
+
 if __name__ == "__main__":
     unittest.main()
