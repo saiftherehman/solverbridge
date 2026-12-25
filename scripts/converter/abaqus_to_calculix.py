@@ -497,8 +497,9 @@ def _translate(blocks, report):
 
 def _run_ccx(deck, out_dir, report, install_dir):
     import subprocess
-    ccx = os.path.join(install_dir, "bin", "ccx")
-    if not os.path.exists(ccx):
+    from solver_commands import find_command
+    ccx = find_command(("ccx",), install_dir)
+    if not ccx:
         report.info("Test run skipped: CalculiX (ccx) is not installed.")
         return
     name = os.path.splitext(os.path.basename(deck))[0]

@@ -329,6 +329,31 @@ class Memory(Folder):
         self.assertIsNone(solvers.memory_notice(plan, free=10 ** 12))
 
 
+class SolverElsewhere(Folder):
+    """The model check uses a solver found outside the install folder, like the Run page does."""
+
+    def test_opencourant_next_to_a_copy_elsewhere(self):
+        import lsdyna_to_opencourant
+        import solver_commands
+        setup = os.path.join(self.dir, "free_solvers")
+        os.makedirs(os.path.join(setup, "OpenRadioss", "hm_cfg_files"))
+        os.makedirs(os.path.join(setup, "bin"))
+        program = os.path.join(setup, "bin", "openradioss")
+        with open(program, "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(program, 0o755)
+        old_path, old_home = os.environ.get("PATH", ""), os.environ.get("HOME")
+        os.environ["PATH"], os.environ["HOME"] = os.path.join(setup, "bin"), os.path.join(self.dir, "home")
+        self.addCleanup(os.environ.__setitem__, "PATH", old_path)
+        self.addCleanup(os.environ.__setitem__, "HOME", old_home)
+        solvers = sys.modules[solver_commands.find_command.__module__]
+        solvers._setups = None
+        self.addCleanup(setattr, solvers, "_setups", None)
+        empty = os.path.join(self.dir, "solverbridge")
+        self.assertEqual(lsdyna_to_opencourant.find_opencourant(empty), os.path.join(setup, "OpenRadioss"))
+        self.assertEqual(solver_commands.find_command(("openradioss",), empty), program)
+
+
 class SpotweldRecords(Folder):
 
     DECK = """*KEYWORD

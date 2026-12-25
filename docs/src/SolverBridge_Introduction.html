@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolverBridge Introduction</title>
+<style>
+  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "DejaVu Sans","Segoe UI",Arial,sans-serif; }
+  .page { max-width: 980px; margin: 0 auto; padding: 30px 20px 70px; }
+  h1 { font-size: 27px; margin: 0 0 4px; }
+  .title { display: flex; align-items: center; gap: 14px; margin: 0 0 4px; }
+  .title h1 { margin: 0; }
+  h2 { font-size: 20px; margin: 38px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--accent); }
+  h3 { font-size: 15.5px; margin: 16px 0 4px; }
+  .meta { color: var(--muted); font-size: 13.5px; border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 20px; }
+  .tag { display:inline-block; font-size:12px; background:var(--panel); border:1px solid var(--line); border-radius:3px; padding:0 6px; margin-right:4px; color:var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  code, pre { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
+  pre { background:#1f2630; color:#e8edf3; padding:10px 14px; border-radius:6px; overflow-x:auto; }
+  code { background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+  pre code { background: none; padding: 0; }
+  a { color: var(--accent); }
+  .note { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; margin: 12px 0; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  ul { margin: 4px 0 8px; } li { margin: 2px 0; }
+  @media print { h2 { page-break-after: avoid; } table, pre { page-break-inside: avoid; } }
+  @media (prefers-color-scheme: dark) { pre { background:#111417; } }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="title"><img src="../../assets/logo.svg" width="48" height="48" alt="SolverBridge logo"><h1>SolverBridge: Free FE and CFD Tools</h1></div>
+<div class="meta">What each tool is, what it replaces, and how the free tools fit together. Start with <code>./setup.sh</code> in the project folder. Tools are installed into <code>~/solverbridge/</code>, downloads go to <code>~/solverbridge/downloads/</code>. After installing, <code>sb_help</code> lists all commands. Download details: <code>SolverBridge_Installation_Guide.html</code>.</div>
+
+<h2>The big picture</h2>
+<p>A simulation always has three stages. <b>Pre-processing</b> builds the model: mesh, material, loads, contacts. The <b>solver</b> calculates it. <b>Post-processing</b> shows and evaluates the results. All three stages can be done with free tools. The pre-processor writes the input deck in the format of the chosen solver:</p>
+<table>
+<tr><th>Stage</th><th>Commercial tools here</th><th>Free tools</th></tr>
+<tr><td>Pre-processing (mesh, model build-up)</td><td>HyperMesh, Abaqus/CAE, Patran</td><td><b>Gmsh</b> · <b>FreeCAD</b> · Salome · CalculiX cgx</td></tr>
+<tr><td>Explicit solver (crash, impact, drop)</td><td>LS-DYNA, PAM-CRASH</td><td><b>OpenCourant</b> (formerly OpenRadioss)</td></tr>
+<tr><td>Implicit solver (static, nonlinear static, modal, thermal)</td><td>Abaqus/Standard, Nastran</td><td><b>CalculiX</b> · <b>MYSTRAN</b> (linear)</td></tr>
+<tr><td>CFD solver (flow, heat transfer)</td><td>Fluent, STAR-CCM+</td><td><b>OpenFOAM</b></td></tr>
+<tr><td>Post-processing</td><td>HyperView, Abaqus/Viewer</td><td><b>ParaView</b> · CalculiX cgx · FreeCAD</td></tr>
+<tr><td>Helper</td><td>-</td><td><b>Miniforge</b> (conda: installs scientific packages without root rights)</td></tr>
+</table>
+<div class="note"><b>Explicit or implicit?</b> Explicit solvers march through time in tiny steps (micro-seconds). They are ideal for short, violent events with large deformation and a lot of contact, such as a crash or drop test. Implicit solvers solve equilibrium in a few large steps and are ideal for slow loads: stiffness, stresses under service load, fatigue input, eigenfrequencies. Choosing the right type is the first decision in every simulation task.</div>
+
+<h2>Linux recommended</h2>
+<p>SolverBridge works best on Linux, and we recommend a Linux distribution (Ubuntu, Fedora, Rocky Linux and others) for simulation work. Every tool here has a native Linux build; OpenCourant, OpenFOAM and MYSTRAN are developed on Linux first, while on Windows OpenFOAM needs WSL and on macOS OpenCourant needs a container. The compute clusters you may move to later run Linux too, so models, scripts and habits carry over. The system can be shaped to the work (scripts, job queues, no updates that restart the computer during a long run), and it is free, so a spare workstation can become a calculation machine. Windows and macOS versions of SolverBridge are planned.</p>
+
+<h2>Learning tracks: install only what you need</h2>
+<p>You don't have to install every tool. Choose the track that matches what you want to learn, in the installer window (<code>./setup.sh</code>) or on the command line (<code>./setup.sh crash</code>). Only that track's tools are downloaded and installed. Miniforge is added when a tool needs it.</p>
+<table>
+<tr><th>Track</th><th>For</th><th>Tools</th></tr>
+<tr><td><b>Design and stress analysis</b><br><code>design</code></td><td>Strength and stiffness of parts: linear and nonlinear statics, contact, thermal stress.</td><td>FreeCAD, CalculiX, Gmsh, ParaView</td></tr>
+<tr><td><b>Vibration and NVH</b><br><code>nvh</code></td><td>Natural frequencies, mode shapes and the response to vibration loads.</td><td>MYSTRAN, CalculiX, Gmsh, ParaView</td></tr>
+<tr><td><b>Crash and impact</b><br><code>crash</code></td><td>Short, violent events: explicit dynamics, large deformation, contact and failure.</td><td>OpenCourant, Gmsh, ParaView</td></tr>
+<tr><td><b>CFD and flow</b><br><code>cfd</code></td><td>Fluid flow and heat transfer: pressure drop, flow fields, turbulence, cooling.</td><td>OpenFOAM, FreeCAD, Gmsh, ParaView</td></tr>
+<tr><td><b>Everything, step by step</b><br><code>all</code></td><td>All tools, with an order to learn them in.</td><td>FreeCAD, CalculiX, MYSTRAN, OpenCourant, OpenFOAM, Gmsh, ParaView</td></tr>
+</table>
+<h3>Design and stress analysis</h3>
+<ol>
+<li>FreeCAD FEM workbench: a cantilever beam with CalculiX. Compare deflection and stress with beam theory.</li>
+<li>Plate with a hole: mesh convergence at the notch, linear (TET4) against quadratic (TET10) elements.</li>
+<li>Gmsh to CalculiX: mesh a bracket in Gmsh, export an Abaqus .inp, add material, loads and a *STATIC step, run ccx.</li>
+<li>Nonlinear statics in CalculiX: plasticity, then contact between two parts.</li>
+<li>ParaView: von Mises fringes, deformed shape, sections through the part.</li>
+</ol>
+<h3>Vibration and NVH</h3>
+<ol>
+<li>MYSTRAN normal modes (SOL 103) of a flat plate. Compare the frequencies with the analytical values.</li>
+<li>The same plate in CalculiX (*FREQUENCY). Check that both solvers agree.</li>
+<li>Modes of a bracket meshed in Gmsh: effect of boundary conditions and added mass.</li>
+<li>Frequency response in CalculiX (*STEADY STATE DYNAMICS): harmonic load, response curve and damping.</li>
+<li>ParaView: animate the mode shapes and compare them side by side.</li>
+</ol>
+<h3>Crash and impact</h3>
+<ol>
+<li>Drop test: a box falling on a rigid wall. Check the time step and the energy balance (ERR in the engine output).</li>
+<li>Axial crush of a square steel tube: plasticity, folding and self-contact.</li>
+<li>Material failure: add a failure model and compare the crush force curve (oc_th2csv).</li>
+<li>Own geometry: mesh in Gmsh, export an Abaqus .inp and convert it with inp2rad from the OpenCourant Tools repository.</li>
+<li>ParaView: convert the animation files with oc_anim2vtk and show plastic strain over time.</li>
+</ol>
+<h3>CFD and flow</h3>
+<ol>
+<li>pitzDaily tutorial (flow over a backward-facing step): blockMesh, checkMesh, simpleFoam, results in ParaView.</li>
+<li>Change the inlet velocity and the turbulence model in pitzDaily. Compare the length of the recirculation zone.</li>
+<li>Lid-driven cavity with icoFoam: transient laminar flow and the effect of mesh size.</li>
+<li>External flow around your own part: model it in FreeCAD, export STL, mesh with snappyHexMesh.</li>
+<li>Heat transfer: a buoyant cavity or conjugate heat transfer tutorial.</li>
+</ol>
+<h3>Learning everything: where to start</h3>
+<ol>
+<li>Design and stress analysis first. It teaches meshing, boundary conditions and checking results, which every other track builds on.</li>
+<li>Vibration and NVH next. The same kind of models, now with mass: modes and frequency response.</li>
+<li>Then crash and impact. Explicit time integration, contact and material failure.</li>
+<li>CFD and flow last. Different physics and a different workflow (case folders), but the same ParaView post-processing.</li>
+<li>Use ParaView in every track, so the results of all solvers are viewed the same way.</li>
+</ol>
+<p>After that, move on to larger models of your own, using the track that fits the problem.</p>
+
+<h2>OpenCourant (formerly OpenRadioss)</h2>
+<p><span class="tag">explicit solver</span><span class="tag">replaces LS-DYNA / PAM-CRASH</span><span class="tag">AGPL-3.0</span></p>
+<p>OpenCourant is the community continuation of <b>OpenRadioss</b>, the open-source version of <b>Altair Radioss</b>, one of the established industrial crash solvers. Altair released Radioss as open source in 2022. After Siemens bought Altair, it deleted the OpenRadioss repository on 1 October 2026, and the community carried on the same code, with its full history, under the name OpenCourant. It is the same code family that has been used for car crash, drop test and impact simulation for decades, and the decks, program names and results are unchanged.</p>
+<div class="grid">
+<div><h3>Can do</h3><ul>
+<li>Explicit dynamics: crash, impact, drop, forming</li>
+<li>Shells, solids (hexa, tetra), beams, springs, rigid bodies</li>
+<li>Many material laws (elasto-plastic, rubber, foam, composites), failure models</li>
+<li>General contacts, rigid walls, airbags, SPH</li>
+<li>Parallel with OpenMP threads or MPI</li></ul></div>
+<div><h3>Good to know</h3><ul>
+<li>Native input: Radioss format (<code>model_0000.rad</code> starter + <code>model_0001.rad</code> engine)</li>
+<li>Also reads a large subset of <b>LS-DYNA keywords</b> directly</li>
+<li>Results: animation files <code>A001…</code> (ParaView via <code>oc_anim2vtk</code>), time history <code>T01</code> (<code>oc_th2csv</code>)</li>
+<li>The <code>ERR</code> energy value does not include contact/friction energy</li></ul></div>
+</div>
+<h3>Input decks</h3>
+<p>Run an <b>LS-DYNA</b> deck directly (<code>opencourant model.key 8</code>; the old command <code>openradioss</code> still works), or a native <b>RADIOSS</b> deck. For PAM-CRASH models, re-output them in RADIOSS format. Always check the starter listing <code>_0000.out</code> for errors and warnings before running the engine.</p>
+<p>Docs: <a href="https://opencourant.org">opencourant.org</a> · <a href="https://github.com/OpenCourant/OpenCourant">github.com/OpenCourant/OpenCourant</a> (quick start, run guide and the Radioss reference and user guides are linked there)</p>
+
+<h2>CalculiX (ccx and cgx)</h2>
+<p><span class="tag">implicit solver</span><span class="tag">replaces Abaqus/Standard</span><span class="tag">GPL-2.0</span></p>
+<p>CalculiX consists of the solver <b>ccx</b> (Guido Dhondt) and the pre/post-processor <b>cgx</b> (Klaus Wittig). Its input language is deliberately very close to <b>Abaqus</b>, so Abaqus knowledge and Abaqus decks carry over almost one to one.</p>
+<div class="grid">
+<div><h3>Can do</h3><ul>
+<li>Linear and nonlinear static (geometric, material, contact)</li>
+<li>Frequency (modal), buckling, steady-state and transient dynamics</li>
+<li>Heat transfer, coupled thermo-mechanics</li>
+<li>Plasticity, hyperelasticity, creep, user materials</li>
+<li>Element types C3D4/C3D10/C3D8/C3D20, shells S3/S4/S8, beams B31/B32</li></ul></div>
+<div><h3>Good to know</h3><ul>
+<li>Run: <code>ccx -i jobname</code> (reads <code>jobname.inp</code>, no extension on the command line)</li>
+<li>Results: <code>jobname.frd</code> (cgx, FreeCAD, ParaView via the Python tool <code>ccx2paraview</code>), <code>jobname.dat</code> (text output)</li>
+<li>Shells and beams are internally expanded to solids. That's fine for most cases, but good to know when comparing</li>
+<li>The ccx manual (PDF, installed under <code>calculix/doc</code>) is excellent and full of examples</li></ul></div>
+</div>
+<h3>Input decks</h3>
+<p>Write the <b>Abaqus</b> deck as a flat input file (no <code>*PART/*ASSEMBLY</code> structure). The core keywords <code>*NODE, *ELEMENT, *NSET, *ELSET, *MATERIAL, *ELASTIC, *PLASTIC, *SOLID SECTION, *SHELL SECTION, *STEP, *STATIC, *FREQUENCY, *BOUNDARY, *CLOAD, *DLOAD, *CONTACT PAIR</code> work directly. Output requests use <code>*NODE FILE</code> / <code>*EL FILE</code> instead of Abaqus <code>*OUTPUT</code>.</p>
+<p>Docs: <a href="https://www.calculix.de">calculix.de</a> · <a href="https://www.dhondt.de">dhondt.de</a></p>
+
+<h2>MYSTRAN</h2>
+<p><span class="tag">linear implicit solver</span><span class="tag">replaces Nastran (linear)</span><span class="tag">open source</span></p>
+<p>MYSTRAN ("My Structural Analysis") is a general-purpose linear FE solver that reads <b>Nastran bulk data</b>. For linear work, an existing Nastran deck can often be solved without changes.</p>
+<div class="grid">
+<div><h3>Can do</h3><ul>
+<li>Linear statics (SOL 1 / 101)</li>
+<li>Normal modes / eigenfrequencies (SOL 3 / 103)</li>
+<li>Linear buckling</li>
+<li>GRID, CQUAD4, CTRIA3, CHEXA, CPENTA, CTETRA, CBAR, CBEAM, CROD, CELAS, RBE2/RBE3, PSHELL, PCOMP, PSOLID, MAT1/MAT8, SPC, FORCE, MOMENT, PLOAD</li></ul></div>
+<div><h3>Good to know</h3><ul>
+<li>Run: <code>mystran model.bdf</code> → results in <code>model.F06</code> (text) and OP2 (pyNastran)</li>
+<li>No nonlinear solutions (SOL 106 / 400): use CalculiX for those</li>
+<li>Also available as a solver inside FreeCAD's FEM workbench</li>
+<li>Built from source by the install script</li></ul></div>
+</div>
+<p>Docs: <a href="https://github.com/MystranSolver/MYSTRANSolver">github.com/MystranSolver/MYSTRANSolver</a> (user manual and test cases in the repository; current release 19.0.0)</p>
+
+<h2>OpenFOAM</h2>
+<p><span class="tag">CFD solver</span><span class="tag">replaces Fluent / STAR-CCM+</span><span class="tag">GPL-3.0</span></p>
+<p>OpenFOAM ("Open Field Operation and Manipulation") is the most widely used open-source CFD code. It is not one program but a library with many solvers and utilities, each a separate command. There are two lines: <b>OpenFOAM.com</b> by OpenCFD (current v2606, used by the scripts) and <b>OpenFOAM.org</b> by the OpenFOAM Foundation (current OpenFOAM 14).</p>
+<div class="grid">
+<div><h3>Can do</h3><ul>
+<li>Incompressible and compressible flow, steady and transient</li>
+<li>Turbulence: RANS (k-epsilon, k-omega SST), LES, DES</li>
+<li>Heat transfer, including conjugate heat transfer between fluid and solid</li>
+<li>Multiphase (volume of fluid), combustion, particles</li>
+<li>Meshing with blockMesh and snappyHexMesh, parallel runs with MPI</li></ul></div>
+<div><h3>Good to know</h3><ul>
+<li>No GUI: a case is a folder with <code>0/</code> (boundary conditions), <code>constant/</code> (mesh, physical properties) and <code>system/</code> (solver settings)</li>
+<li>Run: <code>openfoam</code> opens a shell with OpenFOAM loaded, or <code>openfoam simpleFoam</code> runs one command in the case folder</li>
+<li>Results: time folders in the case. Open <code>case.foam</code> in ParaView (<code>of_case</code> creates it)</li>
+<li>Start from a tutorial case close to your problem and change it step by step</li></ul></div>
+</div>
+<h3>Meshes</h3>
+<p>OpenFOAM meshes simple shapes itself (<code>blockMesh</code>) and complex geometry from an STL surface (<code>snappyHexMesh</code>). Gmsh meshes are converted with <code>gmshToFoam</code>. Give the boundary patches clear names (inlet, outlet, walls), because the files in <code>0/</code> refer to them. Always run <code>checkMesh</code> before the solver.</p>
+<p>Docs: <a href="https://www.openfoam.com/documentation/user-guide">openfoam.com user guide</a> · <a href="https://doc.cfd.direct/openfoam/user-guide">OpenFOAM.org user guide</a> · <a href="https://www.cfd-online.com/Forums/openfoam/">CFD Online forum</a></p>
+
+<h2>ParaView</h2>
+<p><span class="tag">post-processing</span><span class="tag">replaces HyperView / Abaqus Viewer</span><span class="tag">BSD</span></p>
+<p>ParaView (Kitware, with Sandia and Los Alamos national laboratories) is the standard open-source visualisation tool for simulation results, from a laptop up to supercomputers. It is built on the VTK library.</p>
+<ul>
+<li>Fringe plots, deformed shapes (<i>Warp By Vector</i>), sections (<i>Slice</i>, <i>Clip</i>), iso-surfaces, probes, plots over time</li>
+<li>Animation export (PNG frames, AVI), fully scriptable in Python (<code>pvpython</code>)</li>
+<li>Reads VTK, Exodus, CGNS, Ensight, STL and many more. OpenCourant results come in through <code>oc_anim2vtk</code>, CalculiX results through <code>ccx2paraview</code>, and OpenFOAM cases open directly through <code>case.foam</code>.</li>
+</ul>
+<p>Docs: <a href="https://www.paraview.org">paraview.org</a> (the ParaView tutorial in the Help menu is a good start)</p>
+
+<h2>FreeCAD (FEM workbench)</h2>
+<p><span class="tag">CAD + FE for learning</span><span class="tag">LGPL</span></p>
+<p>FreeCAD is a parametric 3D CAD program. Its <b>FEM workbench</b> turns it into a complete small FE environment: geometry → mesh (Gmsh or Netgen) → material, constraints and loads → solver (<b>CalculiX</b> by default, and MYSTRAN, Elmer and Z88 are also available) → results in the same window.</p>
+<ul>
+<li>Best for learning on small parts: brackets, levers, a single spoke, a plate with a hole</li>
+<li>Static, modal, buckling, thermal analyses, with results shown directly on the CAD model</li>
+<li>Good exercises: compare with hand calculations (beam bending σ = M·y/I), TET4 vs TET10, mesh convergence at a notch</li>
+<li>Not for crash or impact (no explicit solver): use OpenCourant for that</li>
+</ul>
+<p>Docs: <a href="https://wiki.freecad.org/FEM_Workbench">wiki.freecad.org/FEM_Workbench</a></p>
+
+<h2>Gmsh</h2>
+<p><span class="tag">mesher</span><span class="tag">GPL</span></p>
+<p>Gmsh (C. Geuzaine, J.-F. Remacle) is a compact, powerful 2D/3D mesh generator with its own CAD kernel. It meshes STEP/IGES geometry with triangles, quads, tetras and hexas, and exports to Abaqus <code>.inp</code>, Nastran <code>.bdf</code>, UNV, VTK and its own <code>.msh</code>. It can be scripted (<code>.geo</code> files or Python). FreeCAD uses it in the background.</p>
+<p>Docs: <a href="https://gmsh.info">gmsh.info</a></p>
+
+<h2>Miniforge (conda)</h2>
+<p><span class="tag">package manager</span><span class="tag">BSD</span></p>
+<p>Miniforge is a small installer for the <b>conda</b> package manager, pre-configured for the community channel <b>conda-forge</b>. It installs scientific software including compilers and libraries <b>into the user's home directory, without root rights</b>, and independent of the operating system version. The install script uses it for CalculiX (on older systems), for the Fortran compiler that MYSTRAN needs, and for OpenFOAM when there is no system install or container. Later you can use <code>conda_on</code> and then <code>conda install -c conda-forge &lt;package&gt;</code> for more tools, for example <code>ccx2paraview</code>, <code>pynastran</code> or <code>meshio</code>.</p>
+<p>Docs: <a href="https://github.com/conda-forge/miniforge">github.com/conda-forge/miniforge</a></p>
+
+<h2>Converting existing models</h2>
+<p>Many free models (vehicle crash models, test cases, CFD benchmarks) are published only in the format of a paid solver. The <b>Convert a model</b> page of the app, or <code>solverbridge --convert &lt;file&gt;</code>, turns such a file into a model for a free solver and writes <code>REPORT.txt</code> next to it: what was converted, what was changed, and what still needs manual work.</p>
+<table>
+<tr><th>From</th><th>To</th><th>How far it gets</th></tr>
+<tr><td>LS-DYNA <code>.k</code></td><td>OpenCourant</td><td>Good: OpenCourant reads LS-DYNA keywords itself. Include files are merged, every keyword is checked against the installed OpenCourant, unsupported keywords are commented out and OpenCourant's model check is run.</td></tr>
+<tr><td>Abaqus <code>.inp</code></td><td>CalculiX</td><td>Good: the same keyword language. Part/Assembly structures are flattened, element types, named boundary types (ENCASTRE ...) and output requests are mapped.</td></tr>
+<tr><td>Nastran <code>.bdf</code></td><td>MYSTRAN</td><td>Good for linear statics, normal modes and buckling: the deck runs as it is, unsupported cards are commented out.</td></tr>
+<tr><td>Nastran <code>.bdf</code></td><td>CalculiX</td><td>Good for linear models: grids, shells, solids, beams, MAT1, SPC, FORCE, pressure and subcases are translated; SOL 103 and 105 become frequency and buckling steps.</td></tr>
+<tr><td>PAM-CRASH <code>.pc</code></td><td>OpenCourant</td><td>Mesh, parts with their shell thicknesses, elastic and elasto-plastic materials (types 1, 101 and 103, with table or Krupkowski hardening), groups, fixed boundary conditions, initial velocities, automatic contacts and node time history are translated. Other material types become marked placeholders.</td></tr>
+<tr><td>Fluent <code>.msh</code>, STAR-CCM+ <code>.ccm</code></td><td>OpenFOAM</td><td>The mesh is converted, and a runnable starting case (steady flow, k-omega SST, air) is set up around it. Fluid, inlet speed and boundary conditions must be adjusted to the real case.</td></tr>
+</table>
+<div class="note">Tested with the public CCSA vehicle models (Toyota Yaris and Camry, Dodge RAM, Nissan Rogue): all pass OpenCourant's model check after conversion. Where a converter adds something on its own, for example <code>*CONTROL_UNITS</code> worked out from the material densities, a placeholder material or an analysis step, the report lists it as a change to check.</div>
+<div class="note">A converted model is only as good as the features both solvers share. A mesh always converts; materials, contacts and load cases convert where the free solver has the same feature. Read the report before trusting the results, and compare with a known result where you can.</div>
+
+<h2>Tools already on your computer</h2>
+<p>SolverBridge uses what is already installed. It finds tools in its own install folder, on PATH and in older setups on the computer (folders recorded by earlier installs, and the alias files <code>~/.bashrc</code> loads), also when the app is started from the applications menu. On the <b>Install tools</b> page such tools are marked <i>elsewhere</i>; a found program that cannot start (a library missing) is marked <i>won't start</i>, and OpenRadioss, the older name of OpenCourant, <i>older here</i>. Installing skips the tools that are already there and work; the window lists what it skips and what it installs, with an option to install SolverBridge's own copy anyway (<code>--reinstall</code> in the terminal). OpenCourant is always preferred; OpenRadioss is used only when there is no OpenCourant.</p>
+
+<h2>Running a simulation</h2>
+<p>The <b>Run a simulation</b> page starts a model in the free solver that reads it: LS-DYNA <code>.k</code>/<code>.key</code> and Radioss <code>_0000.rad</code> in OpenCourant, CalculiX <code>.inp</code> in CalculiX, Nastran <code>.bdf</code> in MYSTRAN, and OpenFOAM case folders in OpenFOAM (picked with <b>Choose a folder</b>, since a case is a folder). When the solver is not installed, or the file has to be converted first (PAM-CRASH, Fluent, Abaqus decks with Parts), the page says so and offers the way there.</p>
+<p>Runs wait in a queue and start one after another. While a run goes the page shows what the solver reports: simulated time, time step, energy error and added mass for OpenCourant; step, increment and residuals for CalculiX; the current phase for MYSTRAN; residuals for OpenFOAM. It warns when the energy error grows fast or residuals start to rise. For OpenCourant the graph can show either the energy error and added mass or the internal, kinetic and total energy, chosen above the graph: kinetic energy turning into internal energy with a flat total is the energy balance a crash run should have. <b>Stop</b> asks OpenCourant and OpenFOAM to end cleanly and write their results; <b>Force stop</b> ends any solver at once.</p>
+<p>The solver writes its results next to the model, as it would from the terminal. SolverBridge keeps its own files in a <code>&lt;name&gt;_results</code> folder beside it: the full solver output, a run summary (<code>run.json</code>), the files for ParaView and the documents. <b>Open results</b> converts what ParaView cannot read directly (OpenCourant animation files, CalculiX <code>.frd</code>) and opens it.</p>
+<div class="note">The number of threads starts at the number of real cores. On a 4-core laptop with hyperthreading, a small crash model took 23 s on 4 threads and 59 s on 8.</div>
+
+<h2>Result documents and comparisons</h2>
+<p>After a run, SolverBridge asks whether to make documents of the results; the same is under <b>Make documents</b>. Choose any of a slide deck (<code>.pptx</code>), a PDF report, a Word report (<code>.docx</code>) and the data as CSV files. They contain the run summary, the key results, plots (energies, residuals, frequencies) and, when ParaView is installed, pictures of the model. A company slide template (<code>.pptx</code> or <code>.potx</code>) and your name, email, company and project are optional; without them the documents are still complete.</p>
+<p><b>Compare variants ...</b> on the Run page puts 2 to 4 variants of a model in one set of documents, for example three wall thicknesses. Each variant can be results you already have (a model with its results next to it, or its <code>&lt;name&gt;_results</code> folder; nothing is run again, also for results from runs made outside SolverBridge), a model that is run first, or a run from this session. The first variant is the reference: the key results table shows the change of each other variant in percent, plots overlay the variants and the pictures are placed side by side on the same colour scale. The documents go to the folder you choose; without one, to the folder that holds all variants, otherwise to the latest variant's folder.</p>
+<p>An optional logo (PNG, JPG or SVG) goes on the title page and small in the footer of every page. An optional <b>Credit SolverBridge</b> tick box, off by default, adds a small "Made with SolverBridge" line with its icon to the title page.</p>
+<p>The documents need a few Python libraries: python-pptx for the deck, reportlab for the PDF, python-docx for the Word report, Pillow, and matplotlib for the plots. SolverBridge uses them wherever they already are, in its <b>Result documents</b> tool or in the system's Python, and the dialog shows what each document type still needs. When something is missing it offers to install the Result documents tool (about 550 MB; the documents are then made on their own) or to make what is possible now. Microsoft Office is not needed; LibreOffice opens the deck and the Word report. The same documents can be made in the terminal with <code>solverbridge --documents</code> (see the README).</p>
+
+<h2>Which input deck for which free solver</h2>
+<table>
+<tr><th>Input deck</th><th>Free solver</th><th>Command (alias)</th><th>Post-processing</th></tr>
+<tr><td>LS-DYNA</td><td>OpenCourant</td><td><code>opencourant model.key 8</code></td><td>ParaView (<code>oc_anim2vtk</code>)</td></tr>
+<tr><td>RADIOSS (also for PAM-CRASH models)</td><td>OpenCourant</td><td><code>opencourant model_0000.rad 8</code></td><td>ParaView</td></tr>
+<tr><td>ABAQUS</td><td>CalculiX</td><td><code>ccx -i model</code></td><td>cgx, FreeCAD, ParaView</td></tr>
+<tr><td>NASTRAN (linear)</td><td>MYSTRAN</td><td><code>mystran model.bdf</code></td><td>F06 text, pyNastran (OP2)</td></tr>
+<tr><td>OpenFOAM (CFD mesh)</td><td>OpenFOAM</td><td><code>openfoam simpleFoam</code></td><td>ParaView (<code>case.foam</code>)</td></tr>
+</table>
+</div>
+</body>
+</html>

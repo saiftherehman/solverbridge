@@ -390,7 +390,7 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `choices.py` (what the Convert page shows and reads, for both windows), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by `setup.sh`, `remove_tools.sh` and `uninstall.sh`: tracks to tools, default folders, app locations |
 | `docs/` | The SolverBridge manual (every page and button; the book button opens it), the introduction to the tools and the learning tracks, the installation guide; HTML and PDF |
-| `docs/src/` | Sources of the guides that `scripts/build_docs.py` builds (so far the manual) |
+| `docs/src/` | Sources of the three guides; `scripts/build_docs.py` builds `docs/` from them |
 | `scripts/build_docs.py` | Builds `docs/` from `docs/src/`: embeds the pictures, fills in the version, prints the PDF |
 | `assets/icons/` | Icons of the Qt window from Lucide (ISC licence, in `assets/icons/LICENSE`) |
 | `assets/` | Logo (`logo.svg`, and `logo-128.png` for the optional credit in documents), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
@@ -472,15 +472,13 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **Logo and credit on the documents:** sizes in `deck.py` (`add_logo`,
   `add_credit`), `pdf.py` and `word.py` in `scripts/reports/`; the credit
   line is `CREDIT_TEXT` in `scripts/reports/collect.py`.
-- **Logo in the guides:** embedded in each HTML page, so it shows in
-  sandboxed browsers too. After changing `assets/logo.svg`, embed it again
-  (`tests/test_docs.py` fails until the two match).
-- **The manual:** edit `docs/src/SolverBridge_Manual.html`, then run
-  `python3 scripts/build_docs.py` (a test fails while `docs/` is older than
-  its source). Its screenshots are in `assets/screenshots/` and
-  `assets/screenshots/manual/`.
-- **PDFs:** rebuild them from the HTML after editing a guide, for example
-  `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
+- **The guides** (manual, introduction, installation guide): edit their
+  source in `docs/src/`, then run `python3 scripts/build_docs.py`. It writes
+  `docs/` and the PDFs: it embeds the logo and the screenshots, writes the
+  version for `@VERSION@`, and puts the introduction and the installation
+  guide inside the manual so its links open them in sandboxed browsers too.
+  A test fails while `docs/` is older than its sources. The manual's
+  screenshots are in `assets/screenshots/` and `assets/screenshots/manual/`.
 
 ## Tests
 

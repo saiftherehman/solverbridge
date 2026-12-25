@@ -6,6 +6,9 @@
 <title>SolverBridge Introduction</title>
 <style>
   :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; }
+  }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "DejaVu Sans","Segoe UI",Arial,sans-serif; }
   .page { max-width: 980px; margin: 0 auto; padding: 30px 20px 70px; }
@@ -29,6 +32,7 @@
   @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
   ul { margin: 4px 0 8px; } li { margin: 2px 0; }
   @media print { h2 { page-break-after: avoid; } table, pre { page-break-inside: avoid; } }
+  @media (prefers-color-scheme: dark) { pre { background:#111417; } }
 </style>
 </head>
 <body>

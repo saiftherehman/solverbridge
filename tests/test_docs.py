@@ -33,10 +33,20 @@ class Guides(unittest.TestCase):
         import sys
         sys.path.insert(0, os.path.join(ROOT, "scripts"))
         import build_docs
-        for source in glob.glob(os.path.join(ROOT, "docs", "src", "*.html")):
-            with open(os.path.join(ROOT, "docs", os.path.basename(source))) as f:
-                self.assertEqual(f.read(), build_docs.build(source),
-                                 "%s is older than its source: python3 scripts/build_docs.py" % os.path.basename(source))
+        for name, text in build_docs.render_all().items():
+            with open(os.path.join(ROOT, "docs", name)) as f:
+                self.assertEqual(f.read(), text, "%s is older than its source: python3 scripts/build_docs.py" % name)
+
+    def test_links_between_guides_carry_the_page(self):
+        import base64
+        import json
+        import re
+        with open(os.path.join(ROOT, "docs", "SolverBridge_Manual.html")) as f:
+            text = f.read()
+        self.assertIn('data-page="SolverBridge_Introduction.html"', text)
+        pages = json.loads(re.search(r'id="embedded-pages">(.*?)</script>', text, re.S).group(1))
+        with open(os.path.join(ROOT, "docs", "SolverBridge_Introduction.html")) as f:
+            self.assertEqual(base64.b64decode(pages["SolverBridge_Introduction.html"]).decode(), f.read())
 
     def test_window_opens_the_manual(self):
         with open(os.path.join(ROOT, "scripts", "qtwindow", "main_window.py")) as f:

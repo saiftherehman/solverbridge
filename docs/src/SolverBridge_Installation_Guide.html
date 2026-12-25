@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolverBridge Installation</title>
+<style>
+  :root { --ink:#1d2733; --muted:#5a6675; --line:#d9dee5; --accent:#1f5fa8; --panel:#f5f7fa; --bg:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6e8eb; --muted:#a7afb9; --line:#40464d; --accent:#90caf9; --panel:#212428; --bg:#1c1f22; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "DejaVu Sans","Segoe UI",Arial,sans-serif; }
+  .page { max-width: 980px; margin: 0 auto; padding: 30px 20px 70px; }
+  h1 { font-size: 27px; margin: 0 0 4px; }
+  .title { display: flex; align-items: center; gap: 14px; margin: 0 0 4px; }
+  .title h1 { margin: 0; }
+  h2 { font-size: 20px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--accent); }
+  h3 { font-size: 15.5px; margin: 18px 0 4px; }
+  .meta { color: var(--muted); font-size: 13.5px; border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 20px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  pre { background:#1f2630; color:#e8edf3; padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px "DejaVu Sans Mono",Consolas,monospace; }
+  code { background: var(--panel); padding: 1px 4px; border-radius: 3px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
+  pre code { background: none; padding: 0; }
+  a { color: var(--accent); }
+  .note { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; margin: 12px 0; }
+  @media print { h2, h3 { page-break-after: avoid; } table, pre { page-break-inside: avoid; } }
+  @media (prefers-color-scheme: dark) { pre { background:#111417; } }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="title"><img src="../../assets/logo.svg" width="48" height="48" alt="SolverBridge logo"><h1>SolverBridge: Downloads and Installation</h1></div>
+<div class="meta">Alternatives to LS-DYNA, PAM-CRASH, Abaqus, Nastran and commercial CFD codes for learning and for small models. Everything here is free: solvers, pre- and post-processing. Commands are given for <b>Ubuntu 22.04 / 24.04 / 26.04</b> and for <b>RHEL / Rocky / CentOS 8 and newer</b>.</div>
+
+<h2>Quick way: setup.sh</h2>
+<p>Download the newest version from the <a href="https://github.com/saiftherehman/solverbridge/releases/latest">Releases page</a> (under <b>Assets</b>: <b>Source code (tar.gz)</b>, about 2.4 MB) and unpack it with <code>tar -xzf solverbridge-@VERSION@.tar.gz</code>, or clone it: <code>git clone https://github.com/saiftherehman/solverbridge.git</code>. Then:</p>
+<pre><code>solverbridge/        the downloaded project (solverbridge-@VERSION@/ from the release)
+├── setup.sh               start here
+├── tracks.conf            learning tracks and their tools
+├── scripts/               the installer window and the two scripts
+├── docs/                  this guide and the introduction
+└── assets/                logo, icons and screenshots
+~/solverbridge/            created: installed tools, commands, alias file
+~/solverbridge/downloads/  created: all downloads (+ logs/)
+
+cd solverbridge
+./setup.sh                 # installs the app (menu entry and command solverbridge), opens the window
+./setup.sh design          # or in the terminal: download and install one track (design, nvh, crash, cfd, all)
+                           #   tools already on the computer are skipped; add --reinstall to install them anyway
+./setup.sh --list          # all tracks and tools
+./setup.sh --version       # the version (also in the window: the i button in the title bar)
+sb_help                    # afterwards, in a new terminal: all installed commands
+solverbridge --convert model.k --check   # convert an LS-DYNA, Abaqus, Nastran, PAM-CRASH or Fluent model
+solverbridge --remove openfoam    # remove single tools again
+solverbridge --uninstall          # remove the app, and the tools if you want
+
+# the two steps separately, or single tools:
+python3 scripts/installer/download.py gmsh paraview
+python3 scripts/installer/install.py gmsh paraview
+# other locations:  DOWNLOAD_DIR=/path  INSTALL_PREFIX=/opt/fea  ./setup.sh cfd</code></pre>
+<p>The tracks and their tools are listed in the Introduction and defined in <code>tracks.conf</code>. The window runs the same two steps and shows the download and install progress of every tool; it needs PyGObject with GTK 3, which desktop installs of Ubuntu and RHEL already have.</p>
+<p>Both steps can be started from any folder and need only Python 3 (no extra packages). The downloads run in parallel and resume after an interruption. The installer needs no root rights and runs on Ubuntu and RHEL/CentOS. It checks each download (zip/gzip test, and the FreeCAD SHA256 when the release has one) before installing. It adds a single line to <code>~/.bashrc</code> that loads the aliases in every new terminal. On older systems it takes CalculiX and the Fortran compiler for MYSTRAN from conda-forge through Miniforge, which needs internet during installation. For OpenFOAM it uses a system install if there is one, otherwise the Apptainer image from the download step, otherwise conda-forge (see section 4). The manual steps below show what the installer does, in case something needs to be done by hand.</p>
+
+<h2>Windows (preview): Command Prompt</h2>
+<p>On 64-bit Windows the two installer steps already work from the Command Prompt. The window, the converter and the Run page don't run on Windows yet; a Windows version with its own window, as a single program that needs no Python, is in progress.</p>
+<ol>
+<li>Install Python 3.10 or newer from <a href="https://www.python.org/downloads/windows/">python.org</a>, the <b>Windows installer (64-bit)</b>. On its first screen tick <b>Add python.exe to PATH</b>, then press <b>Install Now</b>.</li>
+<li>From the <a href="https://github.com/saiftherehman/solverbridge/releases/latest">Releases page</a> download <b>Source code (zip)</b>, right-click it and choose <b>Extract All</b>.</li>
+<li>In File Explorer open the folder that holds <code>setup.sh</code> and <code>scripts</code> (Extract All puts it at <code>solverbridge-@VERSION@\solverbridge-@VERSION@</code>), type <code>cmd</code> in the address bar and press Enter. A Command Prompt opens in that folder.</li>
+<li>Install the certificate check (a fresh Windows refuses Python's downloads without it), then download and install a track or single tools:</li>
+</ol>
+<pre><code>python -m pip install --user truststore
+python scripts\installer\download.py crash   &amp;rem  or design, nvh, cfd, all, tool names
+python scripts\installer\install.py crash
+sb_help                                      &amp;rem  in a new Command Prompt: the commands</code></pre>
+<p>Downloads go to <code>%USERPROFILE%\solverbridge\downloads</code>, the tools to <code>%USERPROFILE%\solverbridge</code>, and every command is a <code>.cmd</code> file in <code>%USERPROFILE%\solverbridge\bin</code>, which the installer puts on the user PATH. No administrator rights are needed. The commands are the same as on Linux (<code>opencourant model.key</code>, <code>ccx -i job</code>, <code>gmsh part.step</code>, <code>paraview</code>).</p>
+<div class="note">OpenFOAM has no Windows version, so the <code>cfd</code> track installs everything except OpenFOAM; it runs in WSL (the Windows Subsystem for Linux). The <code>all</code> track downloads about 2.4 GB. Tested on Windows 10 with Python 3.14.</div>
+
+<h2>Overview and download links</h2>
+<table>
+<tr><th>Replaces</th><th>Free tool</th><th>Download</th><th>Input format</th><th>Good for</th></tr>
+<tr><td>LS-DYNA, PAM-CRASH</td><td><b>OpenCourant</b> (continuation of OpenRadioss)</td><td><a href="https://github.com/OpenCourant/OpenCourant/releases">github.com/OpenCourant/OpenCourant/releases</a><br>file <code>OpenCourant_linux64.zip</code><br>info: <a href="https://opencourant.org">opencourant.org</a></td><td>LS-DYNA (<code>.key</code>, read directly) or RADIOSS</td><td>Crash, impact, drop, explicit dynamics</td></tr>
+<tr><td>Abaqus/Standard</td><td><b>CalculiX</b> (<code>ccx</code> solver, <code>cgx</code> pre/post)</td><td><a href="https://www.calculix.de">calculix.de</a> · <a href="https://www.dhondt.de">dhondt.de</a> (solver source and manuals)<br>Ubuntu package: <a href="https://packages.ubuntu.com/search?keywords=calculix-ccx">calculix-ccx</a> · conda: <a href="https://anaconda.org/conda-forge/calculix">conda-forge/calculix</a></td><td>ABAQUS (<code>.inp</code>)</td><td>Linear and nonlinear static, contact, modal, buckling, thermal</td></tr>
+<tr><td>Nastran</td><td><b>MYSTRAN</b></td><td><a href="https://github.com/MystranSolver/MYSTRANSolver">github.com/MystranSolver/MYSTRANSolver</a> (source; release 19.0.0 has a Windows binary only)</td><td>NASTRAN (<code>.nas/.bdf</code>, SOL 101 / 103)</td><td>Linear static, modal, buckling</td></tr>
+<tr><td>Fluent, STAR-CCM+, CFX</td><td><b>OpenFOAM</b> (CFD)</td><td><a href="https://www.openfoam.com/current-release">openfoam.com</a> (v2606, used by the scripts) · <a href="https://openfoam.org/download/">openfoam.org</a> (OpenFOAM 14)<br>container: <a href="https://hub.docker.com/r/opencfd/openfoam-run">opencfd/openfoam-run</a> · conda: <a href="https://anaconda.org/conda-forge/openfoam">conda-forge/openfoam</a></td><td>OpenFOAM mesh (<code>polyMesh</code>) or Fluent <code>.msh</code> + <code>fluentMeshToFoam</code></td><td>Internal and external flow, heat transfer, turbulence, multiphase</td></tr>
+<tr><td>Abaqus, Nastran, Ansys (advanced)</td><td><b>Code_Aster</b> (inside Salome-Meca)</td><td><a href="https://www.code-aster.org">code-aster.org</a> (Download section) · <a href="https://www.salome-platform.org">salome-platform.org</a></td><td>Mesh via MED/UNV or ABAQUS</td><td>Everything implicit: nonlinear, fatigue, thermo-mechanics (steep learning curve)</td></tr>
+<tr><td>Post-processing</td><td><b>ParaView</b></td><td><a href="https://www.paraview.org/download/">paraview.org/download</a></td><td>VTK from <code>anim_to_vtk</code> (OpenCourant), <code>case.foam</code> (OpenFOAM), <code>.frd</code> via converters (CalculiX)</td><td>Fringe plots, animations, sections, screenshots, GIF/AVI export</td></tr>
+<tr><td>Small CAD + FE for learning</td><td><b>FreeCAD</b> (FEM workbench, includes CalculiX + Gmsh)</td><td><a href="https://www.freecad.org/downloads.php">freecad.org/downloads.php</a> (AppImage for Linux)</td><td>-</td><td>Static, modal, thermal on small parts</td></tr>
+<tr><td>Meshing (optional)</td><td><b>Gmsh</b></td><td><a href="https://gmsh.info">gmsh.info</a></td><td>-</td><td>Tet/hex meshing of STEP geometry</td></tr>
+<tr><td>CalculiX GUI (Windows only)</td><td><b>PrePoMax</b></td><td><a href="https://prepomax.fs.um.si">prepomax.fs.um.si</a></td><td>imports <code>.inp</code></td><td>Easiest CalculiX GUI if a Windows PC is available</td></tr>
+</table>
+<div class="note"><b>OpenRadioss is now OpenCourant.</b> Siemens (owner of Altair since 2025) deleted the OpenRadioss repository and website on 1 October 2026. The community carries on the same code, with full history and the same AGPL licence, as OpenCourant. The solver, the input decks and the program names (<code>starter_linux64_gf</code>, <code>engine_linux64_gf</code>) stay the same; only the folder is now <code>OpenCourant</code> and the variable <code>OPENCOURANT_PATH</code>.</div>
+<div class="note">All tools above are free and open source (PrePoMax is freeware; OpenFOAM is GPL-3.0), so no licence server or licence credits are needed.</div>
+
+<h2>1. OpenCourant (explicit, replaces LS-DYNA / PAM-CRASH)</h2>
+<h3>Ubuntu</h3>
+<pre><code>sudo apt update
+sudo apt install -y unzip libgfortran5 openmpi-bin     # openmpi only for the MPI engine version
+cd ~
+wget https://github.com/OpenCourant/OpenCourant/releases/download/latest-20261011/OpenCourant_linux64.zip
+#   (or take the newest OpenCourant_linux64.zip from the releases page)
+unzip OpenCourant_linux64.zip          # creates ~/OpenCourant
+chmod +x ~/OpenCourant/exec/*</code></pre>
+<h3>RHEL / CentOS 8</h3>
+<p>Same zip. The only system library that may be missing is <code>libquadmath.so.0</code>:</p>
+<pre><code>sudo dnf install libquadmath libgfortran
+# without root rights: take it from conda-forge (the install script does this)
+mkdir -p ~/OpenCourant/extlib/syslibs
+conda install -c conda-forge libgfortran5
+cp -L $CONDA_PREFIX/lib/libquadmath.so.0 ~/OpenCourant/extlib/syslibs/</code></pre>
+<h3>Environment (both systems): <code>~/OpenCourant/oc_env.sh</code></h3>
+<pre><code>export OPENCOURANT_PATH=$HOME/OpenCourant
+export RAD_CFG_PATH=$OPENCOURANT_PATH/hm_cfg_files
+export RAD_H3D_PATH=$OPENCOURANT_PATH/extlib/h3d/lib/linux64
+export LD_LIBRARY_PATH=$OPENCOURANT_PATH/extlib/hm_reader/linux64:$OPENCOURANT_PATH/extlib/h3d/lib/linux64:$OPENCOURANT_PATH/extlib/syslibs:$LD_LIBRARY_PATH
+export KMP_STACKSIZE=400m
+ulimit -s unlimited</code></pre>
+<h3>Run an LS-DYNA deck</h3>
+<pre><code>source ~/OpenCourant/oc_env.sh
+export OMP_STACKSIZE=400m OMP_NUM_THREADS=8     # OMP_STACKSIZE is required, otherwise the multi-thread engine crashes
+$OPENCOURANT_PATH/exec/starter_linux64_gf -i model.key -np 1 -nt 8     # check model.key_0000.out: 0 ERROR(S)
+$OPENCOURANT_PATH/exec/engine_linux64_gf  -i model_0001.rad -nt 8
+# results: modelA001, A002 ... (animation)  modelT01 (time history)
+$OPENCOURANT_PATH/exec/th_to_csv_linux64_gf modelT01            # curves to CSV
+$OPENCOURANT_PATH/exec/anim_to_vtk_linux64_gf modelA010 > modelA010.vtk   # for ParaView</code></pre>
+<p>With the install script all of this is one command: <code>opencourant model.key 8</code>. The old names <code>openradioss</code>, <code>or_anim2vtk</code> and <code>or_th2csv</code> still work.</p>
+<p>Tips: use a consistent unit system (mm-ms-kg is common); check the starter <code>.out</code> for warnings (missing optional cards are harmless); for linear tets prefer ELFORM 10 (ELFORM 13 can become energy unstable in impact problems); always monitor <code>ERR=</code> in the engine output. The energy error does not include contact/friction energy.</p>
+
+<h2>2. CalculiX (implicit, replaces Abaqus/Standard)</h2>
+<h3>Ubuntu</h3>
+<pre><code>sudo apt install -y calculix-ccx calculix-cgx     # solver ccx, pre/post cgx
+ccx -v</code></pre>
+<h3>RHEL / CentOS 8 (no system package)</h3>
+<pre><code># option A: conda (no root rights needed)
+#   install Miniforge from https://github.com/conda-forge/miniforge , then
+conda create -n fea -c conda-forge calculix
+conda activate fea
+ccx -v
+# option B: use the ccx that ships inside the FreeCAD AppImage (see section 6)</code></pre>
+<h3>Run an Abaqus deck</h3>
+<pre><code>ccx -i model          # reads model.inp (no extension on the command line), writes model.frd / model.dat
+cgx model.frd         # view results (or convert .frd for ParaView, e.g. with ccx2paraview: pip install ccx2paraview)</code></pre>
+<p>Write the model as an <b>Abaqus</b> <code>.inp</code> deck (Gmsh, FreeCAD and Salome can export one). CalculiX understands the core keywords (<code>*NODE, *ELEMENT, *NSET, *ELSET, *MATERIAL, *ELASTIC, *PLASTIC, *SOLID SECTION, *SHELL SECTION, *STEP, *STATIC, *FREQUENCY, *BOUNDARY, *CLOAD, *DLOAD, *CONTACT PAIR, *NODE FILE, *EL FILE</code>). Remove or rewrite Abaqus-only keywords (for example <code>*PART/*ASSEMBLY</code> structures should be output flat, and some <code>*OUTPUT</code> variants aren't supported).</p>
+
+<h2>3. MYSTRAN (linear, replaces Nastran)</h2>
+<h3>Ubuntu (build from source, about 5 minutes)</h3>
+<pre><code>sudo apt install -y build-essential gfortran cmake git
+git clone https://github.com/MystranSolver/MYSTRANSolver.git MYSTRAN
+cd MYSTRAN
+cmake -B build -S .
+cmake --build build -j 8
+# the executable is Binaries/mystran. Copy it into your PATH, for example ~/bin/mystran</code></pre>
+<p>The repository moved to <code>MystranSolver/MYSTRANSolver</code> in 2026 (the old address still redirects). The <a href="https://github.com/MystranSolver/MYSTRANSolver/releases">releases page</a> has a ready binary for Windows only, so on Linux it is built from source. On RHEL/CentOS 8, the same build works after <code>sudo dnf install gcc-gfortran cmake git make</code> (or with the gcc-toolset already installed under <code>/opt/rh</code>).</p>
+<h3>Run</h3>
+<pre><code>mystran model.bdf     # NASTRAN deck (SOL 1 / 101 static, SOL 3 / 103 modal), results in model.F06 / .OP2</code></pre>
+<p>MYSTRAN supports the common bulk data (GRID, CQUAD4, CTRIA3, CHEXA, CTETRA, CBAR/CBEAM, RBE2/RBE3, PSHELL, PSOLID, MAT1, SPC, FORCE, PLOAD). Nonlinear solutions (SOL 106/400) are not supported: use CalculiX for those. Results can be read with pyNastran (OP2) and ParaView.</p>
+
+<h2>4. OpenFOAM (CFD, replaces Fluent / STAR-CCM+)</h2>
+<p>There are two OpenFOAM lines, both free and GPL-3.0: <b>OpenFOAM.com</b> (OpenCFD, versions named by date, current <b>v2606</b> from June 2026) and <b>OpenFOAM.org</b> (OpenFOAM Foundation, current <b>OpenFOAM 14</b> from July 2026). They share their origin but have drifted apart, so a case set up for one does not always run on the other. The scripts use OpenFOAM.com. The install script takes the first of these that it finds:</p>
+<table>
+<tr><th>Way</th><th>Version</th><th>Root needed</th><th>Notes</th></tr>
+<tr><td>1. System package (below)</td><td>v2606 or 14</td><td>yes, once</td><td>Fastest and most complete, includes tutorials</td></tr>
+<tr><td>2. Apptainer / Singularity image</td><td>v2606</td><td>no</td><td>Fetched by the download script only if <code>apptainer</code> or <code>singularity</code> is installed (about 1 GB). Solvers only, no tutorials</td></tr>
+<tr><td>3. conda-forge</td><td>v2412</td><td>no</td><td>Older release, but works on any Linux. Includes tutorials</td></tr>
+</table>
+<h3>Ubuntu (system package, OpenFOAM.com v2606)</h3>
+<pre><code>curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash
+sudo apt install -y openfoam2606-default
+openfoam2606                      # opens a shell with OpenFOAM loaded</code></pre>
+<p>OpenFOAM.org instead: <code>sudo sh -c "wget -O - https://dl.openfoam.org/gpg.key &gt; /etc/apt/trusted.gpg.d/openfoam.asc"</code>, <code>sudo add-apt-repository http://dl.openfoam.org/ubuntu</code>, <code>sudo apt install openfoam14</code>, then <code>source /opt/openfoam14/etc/bashrc</code>.</p>
+<h3>RHEL / Rocky (system package)</h3>
+<pre><code>sudo dnf install -y epel-release
+sudo dnf copr enable -y openfoam/openfoam
+sudo dnf install -y openfoam      # package names per release: see the precompiled/redhat wiki page below</code></pre>
+<p>Details: <a href="https://gitlab.com/openfoam/core/openfoam/-/wikis/precompiled/redhat">gitlab.com/openfoam/core/openfoam/-/wikis/precompiled/redhat</a>. Without root rights, use the Apptainer image (if Apptainer is installed) or conda:</p>
+<pre><code>apptainer pull openfoam-run_2606.sif docker://opencfd/openfoam-run:2606
+apptainer exec openfoam-run_2606.sif bash -c "source /usr/lib/openfoam/openfoam2606/etc/bashrc; blockMesh"
+# or conda (older release v2412):
+conda create -n openfoam -c conda-forge openfoam
+conda activate openfoam</code></pre>
+<h3>First run: the pitzDaily tutorial (backward-facing step)</h3>
+<pre><code>openfoam                          # alias from the install script: shell with OpenFOAM loaded
+mkdir -p ~/of_run &amp;&amp; cp -r $FOAM_TUTORIALS/incompressible/simpleFoam/pitzDaily ~/of_run/
+cd ~/of_run/pitzDaily
+blockMesh                         # build the mesh
+checkMesh                         # always check before solving
+simpleFoam                        # steady incompressible solver
+touch case.foam &amp;&amp; paraview case.foam      # or: of_case, then paraview case.foam</code></pre>
+<p>On OpenFOAM.org the tutorial is at <code>$FOAM_TUTORIALS/incompressibleFluid/pitzDaily</code> and the solver is started with <code>foamRun</code>. One command can also run directly: <code>openfoam simpleFoam</code> inside the case folder.</p>
+<h3>Meshes for OpenFOAM</h3>
+<p>Simple shapes are meshed with <code>blockMesh</code>, complex geometry from an STL surface with <code>snappyHexMesh</code>, both part of OpenFOAM. A Gmsh mesh is converted with <code>gmshToFoam model.msh</code>, a Fluent <code>.msh</code> from another mesher with <code>fluentMeshToFoam model.msh</code>. Name the boundary patches clearly (inlet, outlet, walls), because the boundary conditions in the <code>0/</code> folder refer to these names.</p>
+
+<h2>5. ParaView (post-processing)</h2>
+<pre><code># both systems: download the Linux tar.gz from https://www.paraview.org/download/
+tar xzf ParaView-*-Linux-*.tar.gz -C ~/
+~/ParaView-*/bin/paraview
+# Ubuntu alternative (older version): sudo apt install -y paraview</code></pre>
+<p>OpenFOAM results open directly: create an empty <code>case.foam</code> file in the case folder and open that. Open the <code>.vtk</code> files from <code>anim_to_vtk</code> (select the whole series <code>modelA001.vtk ... A051.vtk</code> to get an animation), colour by <code>3DELEM_Plastic_Strain</code> or <code>3DELEM_Von_Mises</code>, apply <i>Warp By Vector</i> (Displacement) and export with <i>File → Save Animation</i> (PNG frames or AVI). GIFs can be assembled from the PNGs with Python/Pillow (see <code>run/make_gifs.py</code>).</p>
+
+<h2>6. FreeCAD (CAD + FEM for small parts)</h2>
+<pre><code># both systems: download the AppImage from https://www.freecad.org/downloads.php
+chmod +x FreeCAD_*.AppImage
+./FreeCAD_*.AppImage
+# Ubuntu alternative: sudo apt install -y freecad   (or: sudo snap install freecad)</code></pre>
+<p>The AppImage already contains CalculiX and Gmsh. In <i>Edit → Preferences → FEM → CalculiX</i> you can see (or change) the path of <code>ccx</code>. Workflow: <b>FEM workbench</b> → Analysis → Solver CalculiX → Material → Fixed/Force constraints → Gmsh mesh → Run → results (von Mises, displacement).</p>
+
+<h2>7. Gmsh (optional mesher)</h2>
+<pre><code>sudo apt install -y gmsh          # Ubuntu
+# RHEL/CentOS: download the Linux SDK/binary from https://gmsh.info , extract, run bin/gmsh</code></pre>
+<p>When gmsh.info does not answer (it was down several times in December 2026), <code>setup.sh</code> downloads the official Gmsh wheel from PyPI instead. It holds the same program, including the window; SolverBridge starts it with the system Python.</p>
+<p>The gmsh.info build needs <code>libGLU.so.1</code>, which minimal desktops lack (<code>error while loading shared libraries: libGLU.so.1</code>). <code>setup.sh</code> then copies that one library from conda-forge next to Gmsh (under 1 MB) and starts Gmsh through a small wrapper. By hand: <code>sudo apt install libglu1-mesa</code> (Ubuntu) or <code>sudo dnf install mesa-libGLU</code> (RHEL).</p>
+
+<h2>Result documents (optional)</h2>
+<p>The documents need python-pptx, python-docx, reportlab, Pillow and matplotlib. If the system's Python already has them all, nothing needs installing (Install tools then shows Result documents as <i>elsewhere</i>; with some of them, <i>partly here</i>). Otherwise, for the slide deck, PDF and Word documents of a run, <code>setup.sh</code> creates a conda environment in <code>~/solverbridge/envs/reports</code> with pinned versions of python-pptx 1.0.2, python-docx 1.2.0, reportlab 5.1.3 and matplotlib 3.11.2 (list: <code>scripts/reports/environment.txt</code>). About 550 MB. Pictures of the model come from ParaView's <code>pvbatch</code> when ParaView is installed.</p>
+
+<h2>8. Code_Aster / Salome-Meca (optional, advanced)</h2>
+<p>Code_Aster is a very complete implicit solver (EDF), but it has its own command language and is harder to learn. The simplest installation is the <b>Salome-Meca container</b> from <a href="https://www.code-aster.org">code-aster.org</a> (Download section). It runs with Apptainer/Singularity on both Ubuntu and RHEL. Start with CalculiX first. Code_Aster is worthwhile later for fatigue and advanced nonlinear work.</p>
+
+<h2>Which tool for which input deck</h2>
+<table>
+<tr><th>Your model is a…</th><th>Run it with</th><th>Post-process with</th></tr>
+<tr><td>LS-DYNA deck</td><td>OpenCourant (<code>opencourant model.key</code>)</td><td>ParaView (anim_to_vtk)</td></tr>
+<tr><td>PAM-CRASH deck</td><td>Convert to a RADIOSS or LS-DYNA deck, then OpenCourant</td><td>ParaView</td></tr>
+<tr><td>ABAQUS deck (implicit)</td><td>CalculiX (<code>ccx -i model</code>)</td><td>cgx, ParaView, FreeCAD</td></tr>
+<tr><td>NASTRAN deck (linear)</td><td>MYSTRAN, or convert to Abaqus deck for CalculiX</td><td>ParaView, pyNastran</td></tr>
+<tr><td>CFD mesh (OpenFOAM or Fluent format)</td><td>OpenFOAM (<code>openfoam simpleFoam</code>)</td><td>ParaView (<code>case.foam</code>)</td></tr>
+</table>
+</div>
+</body>
+</html>

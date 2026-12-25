@@ -2,14 +2,17 @@
 """Builds the HTML guides in docs/ from their sources in docs/src/, and their PDFs.
 
 Pictures are embedded as data addresses, so a page works as a single file (a snap or Flatpak
-browser gets only the page it opens, not the folders around it). @VERSION@ becomes the version
-from VERSION. The PDF is printed with Chrome or Chromium when one is installed.
+browser gets only the page it opens, not the folders around it). For the same reason a page that
+links to another guide carries that guide inside it and opens it from there (PAGE_SCRIPT); the
+plain link stays for browsers without scripts. @VERSION@ becomes the version from VERSION. The
+PDF is printed with Chrome or Chromium when one is installed.
 
   python3 scripts/build_docs.py          (from the project folder)
 """
 
 import base64
 import glob
+import json
 import mimetypes
 import os
 import re
@@ -22,6 +25,22 @@ SOURCES = os.path.join(ROOT, "docs", "src")
 OUT = os.path.join(ROOT, "docs")
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
 PDF_TIMEOUT = 120                 # seconds
+PAGE_SCRIPT = """<script type="application/json" id="embedded-pages">%s</script>
+<script>
+  (function () {
+    var pages = JSON.parse(document.getElementById("embedded-pages").textContent);
+    document.querySelectorAll("a[data-page]").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        var data = pages[link.getAttribute("data-page")];
+        if (!data) { return; }
+        event.preventDefault();
+        var bytes = Uint8Array.from(atob(data), function (c) { return c.charCodeAt(0); });
+        window.location.href = URL.createObjectURL(new Blob([bytes], {type: "text/html"}));
+      });
+    });
+  })();
+</script>
+"""
 
 
 def version():
@@ -44,6 +63,29 @@ def build(source):
     return re.sub(r'(src)="((?!data:|https?:)[^"]+\.(?:png|jpg|jpeg|svg))"', embed, text)
 
 
+def link_pages(text, pages):
+    """Carry the guides this page links to inside it. pages: {file name: finished page}."""
+    linked = {}
+
+    def mark(match):
+        name = match.group(1)
+        if name not in pages:
+            return match.group(0)
+        linked[name] = base64.b64encode(pages[name].encode()).decode()
+        return 'href="%s" data-page="%s"' % (name, name)
+
+    text = re.sub(r'href="([A-Za-z0-9_]+\.html)"', mark, text)
+    if not linked:
+        return text
+    return text.replace("</body>", PAGE_SCRIPT % json.dumps(linked, sort_keys=True) + "</body>", 1)
+
+
+def render_all():
+    """{file name: finished page} for every source in docs/src."""
+    built = {os.path.basename(s): build(s) for s in sorted(glob.glob(os.path.join(SOURCES, "*.html")))}
+    return {name: link_pages(text, {n: t for n, t in built.items() if n != name}) for name, text in built.items()}
+
+
 def print_pdf(page):
     browser = next((shutil.which(b) for b in BROWSERS if shutil.which(b)), None)
     if browser is None:
@@ -56,10 +98,10 @@ def print_pdf(page):
 
 
 def main():
-    for source in sorted(glob.glob(os.path.join(SOURCES, "*.html"))):
-        page = os.path.join(OUT, os.path.basename(source))
+    for name, text in render_all().items():
+        page = os.path.join(OUT, name)
         with open(page, "w") as f:
-            f.write(build(source))
+            f.write(text)
         print(os.path.relpath(page, ROOT))
         print_pdf(page)
     return 0

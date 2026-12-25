@@ -31,9 +31,13 @@ TURB_INTENSITY = "0.05"
 MIXING_LENGTH = "0.01"       # [m]
 
 
+def _openfoam_command(install_dir):
+    from solver_commands import find_command
+    return find_command(("openfoam",), install_dir)
+
+
 def _openfoam(install_dir, args, case):
-    exe = os.path.join(install_dir, "bin", "openfoam")
-    return subprocess.run([exe] + args, cwd=case, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    return subprocess.run([_openfoam_command(install_dir)] + args, cwd=case, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           universal_newlines=True, timeout=3600)
 
 
@@ -261,7 +265,7 @@ def _initial_fields(case, patches, source):
 def convert(path, out_dir, report, install_dir, check=False):
     source = os.path.basename(path)
     case = out_dir
-    if not os.path.exists(os.path.join(install_dir, "bin", "openfoam")):
+    if not _openfoam_command(install_dir):
         report.manual("OpenFOAM is not installed (cfd track): the mesh cannot be converted. Install it and run again.")
         return
     _system_files(case, source)
