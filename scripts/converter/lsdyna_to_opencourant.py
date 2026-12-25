@@ -38,11 +38,16 @@ OPTION_SUFFIXES = {"TITLE", "ID", "MPP", "OFFSET", "SET", "LIST", "GENERATE", "S
 
 
 def find_opencourant(install_dir):
-    """Folder of the installed OpenCourant (or an older OpenRadioss install)."""
-    for name in ("OpenCourant", "OpenRadioss"):
-        folder = os.path.join(install_dir, name)
-        if os.path.isdir(os.path.join(folder, "hm_cfg_files")):
-            return folder
+    """Folder of OpenCourant (or the older OpenRadioss): in the install folder, else next to the
+    bin folder of a copy found elsewhere (.../bin/openradioss -> .../OpenRadioss)."""
+    from solver_commands import find_command
+    command = find_command(("opencourant", "openradioss", "oc_starter", "or_starter"), install_dir)
+    places = [install_dir] + ([os.path.dirname(os.path.dirname(command))] if command else [])
+    for place in places:
+        for name in ("OpenCourant", "OpenRadioss"):
+            folder = os.path.join(place, name)
+            if os.path.isdir(os.path.join(folder, "hm_cfg_files")):
+                return folder
     return None
 
 
@@ -259,10 +264,9 @@ def _check_habits(blocks, counts, report):
 
 
 def _run_starter(deck, out_dir, report, install_dir):
-    starter = os.path.join(install_dir, "bin", "oc_starter")
-    if not os.path.exists(starter):
-        starter = os.path.join(install_dir, "bin", "or_starter")
-    if not os.path.exists(starter):
+    from solver_commands import find_command
+    starter = find_command(("oc_starter", "or_starter"), install_dir)
+    if not starter:
         report.info("Model check skipped: oc_starter not found.")
         return
     try:

@@ -25,6 +25,8 @@ Changed
   `runner/jobs.py` and `runner/doc_settings.py`, used by both windows.
 - The theme button opens three icons: sun (light), moon (dark) and
   monitor (follow the system); the button shows the current one.
+- All three guides are built from `docs/src/` by `scripts/build_docs.py`;
+  the installation guide takes the version from `VERSION`.
 
 Added
 - New Qt window, in progress (`scripts/solverbridge_qt.py`,
@@ -69,6 +71,15 @@ Fixed
   the process is stopped and waited for before the window goes.
 - The old convert screenshot showed a home folder path; the new one shows a
   neutral demo folder.
+- The converter's model check said a solver was not installed when it was
+  only found elsewhere (for example an older setup in `~/free_solvers`);
+  it now looks for CalculiX, MYSTRAN, OpenCourant and OpenFOAM the same way
+  as the Run page (`scripts/converter/solver_commands.py`).
+- The introduction and the installation guide follow a dark system setting
+  like the manual.
+- The manual's links to the introduction and the installation guide did not
+  open in snap and Flatpak browsers; the manual now carries both guides and
+  opens them from inside.
 
 ## 0.6.0 (2026-12-24)
 

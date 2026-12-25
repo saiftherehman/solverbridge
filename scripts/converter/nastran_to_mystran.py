@@ -124,8 +124,9 @@ def _write_copy(src, dst, drop, header=None, extra=""):
 
 
 def _run(deck, out_dir, report, install_dir):
-    exe = os.path.join(install_dir, "bin", "mystran")
-    if not os.path.exists(exe):
+    from solver_commands import find_command
+    exe = find_command(("mystran",), install_dir)
+    if not exe:
         report.info("Test run skipped: MYSTRAN is not installed (nvh track).")
         return
     try:
