@@ -70,6 +70,27 @@ class Colours(unittest.TestCase):
 
 
 @unittest.skipIf(theme is None, "PySide6 not installed")
+class Guides(unittest.TestCase):
+
+    def test_guides_open_in_the_window_theme(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        import tempfile
+        from PySide6.QtWidgets import QApplication
+        from qtwindow import main_window
+        app = QApplication.instance() or QApplication([])
+        old = main_window.SETTINGS_FILE
+        main_window.SETTINGS_FILE = os.path.join(tempfile.mkdtemp(), "window.ini")
+        self.addCleanup(setattr, main_window, "SETTINGS_FILE", old)
+        window = main_window.MainWindow()
+        window.choose_theme("dark")
+        url = window.guide_url(main_window.MANUAL)
+        self.assertEqual(url.query(), "theme=dark")
+        self.assertTrue(url.toLocalFile().endswith("SolverBridge_Manual.html"))
+        window.close()
+        del app
+
+
+@unittest.skipIf(theme is None, "PySide6 not installed")
 class Processes(unittest.TestCase):
 
     def test_script_command(self):

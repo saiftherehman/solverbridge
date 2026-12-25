@@ -39,7 +39,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings(SETTINGS_FILE, QSettings.IniFormat)
 
         self.pages = QStackedWidget()
-        self.install_page = InstallPage(INTRO_GUIDE)
+        self.install_page = InstallPage(lambda: self.open_guide(INTRO_GUIDE))
         self.convert_page = ConvertPage(self.install_page.install_dir, self.show_run)
         self.run_page = RunPage(self.install_page.install_dir, self.show_install_tool, self.show_convert,
                                 self.install_only)
@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
         self.about_button = QToolButton()
         self.about_button.setToolTip("About SolverBridge: version, links and the licence of each tool")
         self.about_button.setAccessibleName("About SolverBridge")
-        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO, MANUAL).exec())
+        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO, self.guide_url(MANUAL)).exec())
         for button in (self.theme_button, self.manual_button, self.about_button):
             button.setProperty("icon_only", True)
             button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
@@ -172,8 +172,17 @@ class MainWindow(QMainWindow):
         self.about_button.setIcon(icons.icon("info", color, ICON_SIZE))
         self.run_page.set_icon_color(color)
 
+    def guide_url(self, path):
+        """A guide's address with the window's theme, so the page opens in the same colours."""
+        url = QUrl.fromLocalFile(path)
+        url.setQuery("theme=" + self.mode)
+        return url
+
+    def open_guide(self, path):
+        QDesktopServices.openUrl(self.guide_url(path))
+
     def open_manual(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(MANUAL))
+        self.open_guide(MANUAL)
 
     def closeEvent(self, event):
         self.install_page.shutdown()

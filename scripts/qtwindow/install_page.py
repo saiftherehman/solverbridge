@@ -48,10 +48,10 @@ def dim(text):
 
 class InstallPage(QWidget):
 
-    def __init__(self, intro_guide):
+    def __init__(self, open_intro):
         super().__init__()
         self.tools, self.tracks = catalog.read()
-        self.intro_guide = intro_guide
+        self.open_intro = open_intro          # opens the introduction to the tools
         self.proc = None
         self.phase = "choose"     # choose, download, install, remove, uninstall, done
         self.stopped = False
@@ -103,9 +103,9 @@ class InstallPage(QWidget):
             self.track_list.setItemWidget(item, row)
         self.track_list.currentItemChanged.connect(self.on_track_selected)
         left.addWidget(self.track_list, 1)
-        guide = QLabel('<a href="%s">Read the introduction to all tools</a>' % QUrl.fromLocalFile(self.intro_guide).toString())
-        guide.setOpenExternalLinks(True)
+        guide = QLabel('<a href="introduction">Read the introduction to all tools</a>')
         guide.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        guide.linkActivated.connect(lambda _link: self.open_intro())
         left.addWidget(guide)
         body.addLayout(left)
         line = QFrame()

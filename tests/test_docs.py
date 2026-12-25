@@ -54,5 +54,15 @@ class Guides(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "SolverBridge_Manual.html")))
 
 
+    def test_every_guide_has_the_theme_control(self):
+        for path in GUIDES:
+            with open(path) as f:
+                text = f.read()
+            name = os.path.basename(path)
+            self.assertIn('class="theme-switch"', text, name)
+            self.assertIn(':root[data-theme="dark"]', text, name)
+            self.assertNotIn("@ICON:", text, name)
+
+
 if __name__ == "__main__":
     unittest.main()
