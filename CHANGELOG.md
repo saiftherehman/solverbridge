@@ -19,6 +19,12 @@ Added
   button with F1 and an About dialog. PySide6-Essentials 6.12.1 pinned with
   hashes in `requirements-qt.txt`. Install and Run pages follow.
 
+Added
+- Windows (preview) section in the README and the installation guide:
+  installing the tools from the Command Prompt with Python from python.org,
+  `truststore`, `download.py` and `install.py`, until the Windows version
+  with its own window is ready.
+
 ## 0.6.0 (2026-12-24)
 
 Changed

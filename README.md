@@ -43,7 +43,9 @@ Each track comes with a five-step learning path, shown in the window and in
 ## Download and start
 
 SolverBridge runs on Linux (x86-64, see [Requirements](#requirements)).
-Windows and macOS versions are in progress.
+On Windows the installer already works from the Command Prompt, see
+[Windows (preview)](#windows-preview-command-prompt). A full Windows
+version and a macOS version are in progress.
 
 1. Open the [Releases page](https://github.com/saiftherehman/solverbridge/releases/latest)
    and, under **Assets**, download **Source code (tar.gz)** (about 2.4 MB).
@@ -117,6 +119,50 @@ keeps the installed tools.
 
 Uninstall only deletes folders the setup created itself. It removes the line
 it added to `~/.bashrc` and keeps a backup (`~/.bashrc.before-solverbridge-uninstall`).
+
+### Windows (preview, Command Prompt)
+
+On 64-bit Windows the tools can already be downloaded and
+installed from the Command Prompt. The window, the converter and the Run
+page don't run on Windows yet; a Windows version with its own window, as a
+single program that needs no Python, is in progress. Until then:
+
+1. Install Python 3.10 or newer from
+   [python.org](https://www.python.org/downloads/windows/), the
+   **Windows installer (64-bit)**. On its first screen tick
+   **Add python.exe to PATH**, then press **Install Now**.
+2. From the [Releases page](https://github.com/saiftherehman/solverbridge/releases/latest)
+   download **Source code (zip)**, right-click it and choose **Extract All**.
+3. In File Explorer open the folder that holds `setup.sh` and `scripts`
+   (Extract All puts it at `solverbridge-0.6.0\solverbridge-0.6.0`), type
+   `cmd` in the address bar and press Enter. A Command Prompt opens in that
+   folder.
+4. Install the certificate check. A fresh Windows refuses Python's
+   downloads without it:
+
+   ```bat
+   python -m pip install --user truststore
+   ```
+
+5. Download and install a track (`design`, `nvh`, `crash`, `cfd` or `all`)
+   or single tools:
+
+   ```bat
+   python scripts\installer\download.py crash
+   python scripts\installer\install.py crash
+   ```
+
+   Downloads go to `%USERPROFILE%\solverbridge\downloads`, the tools to
+   `%USERPROFILE%\solverbridge`. No administrator rights are needed.
+   `install.py` puts `%USERPROFILE%\solverbridge\bin` on your user PATH.
+6. Open a new Command Prompt and type `sb_help`. It lists the installed
+   commands, for example `opencourant model.key`, `ccx -i job`,
+   `gmsh part.step` and `paraview`.
+
+OpenFOAM has no Windows version, so the `cfd` track installs everything
+except OpenFOAM (it runs in WSL, the Windows Subsystem for Linux). The
+`all` track downloads about 2.4 GB. Both steps were tested on Windows 10
+with Python 3.14.
 
 ## Converting models
 
