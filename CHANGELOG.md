@@ -23,6 +23,8 @@ Changed
 - A run's end state and run.json, the solver line, the plot's axis ranges,
   the documents command and the missing-libraries question moved to
   `runner/jobs.py` and `runner/doc_settings.py`, used by both windows.
+- The theme button opens three icons: sun (light), moon (dark) and
+  monitor (follow the system); the button shows the current one.
 
 Added
 - New Qt window, in progress (`scripts/solverbridge_qt.py`,
@@ -48,6 +50,13 @@ Added
   CSV of the results and a clean stop.
 - About in the Qt window links to the manual on this computer and,
   separately, to the source code and releases on GitHub.
+- SolverBridge manual (`docs/SolverBridge_Manual.html` and PDF): every
+  page, button and dialog with steps, folders and files, troubleshooting.
+  The book button, F1 and About open it; the tools introduction stays on
+  the Install page. Built from `docs/src/` by `scripts/build_docs.py`, which
+  embeds the screenshots so the page works as a single file.
+- New screenshots of the Qt window in light and dark (README and manual),
+  taken with neutral demo paths.
 
 Fixed
 - The logo was missing at the top of the introduction and the installation
@@ -58,6 +67,8 @@ Fixed
   their border now has 3:1 contrast (tested).
 - Closing the Qt window during a run or install no longer leaves Qt errors:
   the process is stopped and waited for before the window goes.
+- The old convert screenshot showed a home folder path; the new one shows a
+  neutral demo folder.
 
 ## 0.6.0 (2026-12-24)
 

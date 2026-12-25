@@ -302,9 +302,10 @@ tables and plots only.
 The window is built with Qt, so the same window can run on Windows too. The
 first `./setup.sh` from a terminal installs Qt into its own folder,
 `~/.local/share/solverbridge-qt` (about 85 MB download, 250 MB on disk;
-updates keep it). The top bar has the three pages and, on the right, the sun
-or moon for the theme (System, Light or Dark, remembered), the book for the
-manual (also F1; for now the introduction) and the i for About, with links to
+updates keep it). The top bar has the three pages and, on the right, the
+theme button (sun for light, moon for dark, monitor to follow the system;
+remembered), the book for the
+manual (also F1) and the i for About, with links to
 the manual on this computer and to the source code and releases on GitHub.
 
 The older GTK window opens instead when Qt cannot be installed (Python older
@@ -388,7 +389,9 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `choices.py` (what the Convert page shows and reads, for both windows), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
 | `scripts/select_tools.sh` | Shared by `setup.sh`, `remove_tools.sh` and `uninstall.sh`: tracks to tools, default folders, app locations |
-| `docs/` | Introduction to the tools and the learning tracks, installation guide (HTML and PDF) |
+| `docs/` | The SolverBridge manual (every page and button; the book button opens it), the introduction to the tools and the learning tracks, the installation guide; HTML and PDF |
+| `docs/src/` | Sources of the guides that `scripts/build_docs.py` builds (so far the manual) |
+| `scripts/build_docs.py` | Builds `docs/` from `docs/src/`: embeds the pictures, fills in the version, prints the PDF |
 | `assets/icons/` | Icons of the Qt window from Lucide (ISC licence, in `assets/icons/LICENSE`) |
 | `assets/` | Logo (`logo.svg`, and `logo-128.png` for the optional credit in documents), the one-colour icon for top bars and docks (`solverbridge-symbolic.svg`, 16 px grid) and the screenshots of each page in light and dark (`screenshots/`) |
 
@@ -472,6 +475,10 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **Logo in the guides:** embedded in each HTML page, so it shows in
   sandboxed browsers too. After changing `assets/logo.svg`, embed it again
   (`tests/test_docs.py` fails until the two match).
+- **The manual:** edit `docs/src/SolverBridge_Manual.html`, then run
+  `python3 scripts/build_docs.py` (a test fails while `docs/` is older than
+  its source). Its screenshots are in `assets/screenshots/` and
+  `assets/screenshots/manual/`.
 - **PDFs:** rebuild them from the HTML after editing a guide, for example
   `google-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/X.pdf docs/X.html`
 

@@ -42,6 +42,7 @@ QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s;
 QCheckBox::indicator:disabled { border-color: %(line)s; }
 QToolButton[icon_only="true"] { border: 1px solid transparent; border-radius: 4px; padding: 4px; }
 QToolButton[icon_only="true"]:hover { border-color: %(line)s; background: %(button)s; }
+QToolButton[icon_only="true"]:checked { border-color: %(accent)s; background: %(button)s; }
 QToolButton[icon_only="true"]::menu-indicator { image: none; width: 0; }
 QFrame[notice="error"] { background: %(alt)s; border: 1px solid %(line)s; border-left: 4px solid %(fail)s; }
 QFrame[notice="warning"] { background: %(alt)s; border: 1px solid %(line)s; border-left: 4px solid %(warn)s; }
