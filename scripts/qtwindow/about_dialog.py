@@ -2,7 +2,7 @@
 
 import html
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QVBoxLayout
 
@@ -11,7 +11,7 @@ import about
 
 class AboutDialog(QDialog):
 
-    def __init__(self, parent, logo):
+    def __init__(self, parent, logo, manual):
         super().__init__(parent)
         self.setWindowTitle("About %s" % about.NAME)
         layout = QVBoxLayout(self)
@@ -27,8 +27,10 @@ class AboutDialog(QDialog):
         summary = QLabel(about.SUMMARY)
         summary.setWordWrap(True)
         layout.addWidget(summary)
-        links = QLabel('<a href="%s">Source, releases and guide</a><br>%s, %s licence'
-                       % (about.WEBSITE, html.escape(about.COPYRIGHT), about.LICENCE))
+        links = QLabel('<a href="%s">Manual (on this computer)</a><br>'
+                       '<a href="%s">Source code and releases (GitHub)</a><br>%s, %s licence'
+                       % (QUrl.fromLocalFile(manual).toString(), about.WEBSITE, html.escape(about.COPYRIGHT),
+                          about.LICENCE))
         links.setOpenExternalLinks(True)
         links.setTextInteractionFlags(Qt.TextBrowserInteraction)
         layout.addWidget(links)

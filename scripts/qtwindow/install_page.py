@@ -56,6 +56,7 @@ class InstallPage(QWidget):
         self.phase = "choose"     # choose, download, install, remove, uninstall, done
         self.stopped = False
         self.partial = ""
+        self.after_install = None     # callback of an installation another page asked for
         self.progress = InstallProgress([], platforms.download_dir())
         self.timer = QTimer(self)
         self.timer.setInterval(POLL_MS)
@@ -206,6 +207,12 @@ class InstallPage(QWidget):
         for tool_id, check in self.tool_checks.items():
             check.setChecked(tool_id in track["tools"])
 
+    def tick(self, tool_id):
+        """Tick this tool (the Run page found it missing), unless an installation is running."""
+        if not self.busy() and tool_id in self.tool_checks:
+            self.stack.setCurrentIndex(0)
+            self.tool_checks[tool_id].setChecked(True)
+
     def download_dir(self):
         return self.download_entry.text().strip() or platforms.download_dir()
 
@@ -290,7 +297,9 @@ class InstallPage(QWidget):
 
     def build_rows(self, tool_ids):
         while self.rows.count():
-            self.rows.takeAt(0).widget().deleteLater()
+            old = self.rows.takeAt(0).widget()
+            old.hide()                        # deleteLater waits for the event loop; hide it now
+            old.deleteLater()
         names = [(t, (self.tools.get(t) or HELPER_TOOLS.get(t, (t, "")))[0]) for t in tool_ids]
         self.progress = InstallProgress(names, self.download_dir())
         self.widgets = {}
@@ -319,11 +328,22 @@ class InstallPage(QWidget):
         self.report_button.hide()
 
     # ------------------------------------------------------------ running
+    def install_only(self, tool_ids, when_done):
+        """Install just these tools for another page; when_done() is called when the install ends.
+        False when another installation is running."""
+        if self.busy():
+            return False
+        for tool_id, check in self.tool_checks.items():
+            check.setChecked(tool_id in tool_ids)
+        self.after_install = when_done
+        self.on_start()
+        return True
+
     def on_start(self):
         selection = self.selected_tools()
         statuses = self.statuses()
         question = skip_question(selection, statuses, {t: self.tools[t][0] for t in selection})
-        if question is not None:
+        if question is not None and self.after_install is None:     # asked for by the user, not a page
             selection = self.ask_skip(selection, *question)
             if not selection:
                 return
@@ -331,6 +351,7 @@ class InstallPage(QWidget):
             tool_ids = catalog.resolve(selection)
         except (OSError, catalog.UnknownChoice) as err:
             QMessageBox.warning(self, "SolverBridge", "Could not read the tool list: %s" % err)
+            self.after_install = None
             return
         self.selection = selection
         self.show_progress_page("download", "Downloading")
@@ -360,8 +381,9 @@ class InstallPage(QWidget):
     def run_script(self, script, args):
         self.append_log("$ %s %s\n" % (os.path.basename(script), " ".join(args)))
         self.partial = ""
-        self.proc = processes.start(self, script, args, {"FS_PROGRESS": "1", "DOWNLOAD_DIR": self.download_dir(),
-                                                         "INSTALL_PREFIX": self.install_dir()})
+        self.proc = processes.start(self, processes.script_command(script, args),
+                                    {"FS_PROGRESS": "1", "DOWNLOAD_DIR": self.download_dir(),
+                                     "INSTALL_PREFIX": self.install_dir()})
         self.proc.readyReadStandardOutput.connect(self.on_output)
         self.proc.finished.connect(self.on_script_end)
         self.proc.errorOccurred.connect(self.on_error)
@@ -398,15 +420,16 @@ class InstallPage(QWidget):
                 self.back_button.hide()
             else:
                 self.finish("Uninstall stopped with an error", "Show details for the reason.")
-        elif self.stopped:
-            self.finish(*STOPPED)
-        elif self.phase == "download":
+        elif self.phase == "download" and not self.stopped:
             self.progress.download_ended()
             self.phase = "install"
             self.phase_label.setText("Installing")
             self.run_script(INSTALL_SCRIPT, self.selection)
         else:
-            self.finish(*end_message(self.progress.install_ended(), returncode))
+            self.finish(*(STOPPED if self.stopped else end_message(self.progress.install_ended(), returncode)))
+            callback, self.after_install = self.after_install, None
+            if callback:
+                callback()
 
     def finish(self, title, message):
         self.phase = "done"
@@ -503,4 +526,4 @@ class InstallPage(QWidget):
 
     def shutdown(self):
         self.timer.stop()
-        processes.stop(self.proc)
+        processes.stop_and_wait(self.proc)

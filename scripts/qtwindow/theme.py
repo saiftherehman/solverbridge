@@ -16,10 +16,10 @@ MODES = (("system", "System"), ("light", "Light"), ("dark", "Dark"))
 COLORS = {
     "light": {"window": "#f4f3f1", "base": "#ffffff", "alt": "#f8f8f7", "text": "#1d2733", "dim": "#56606c",
               "line": "#cdd3da", "control": "#76808c", "button": "#e9e8e5", "accent": "#1f5fa8", "on_accent": "#ffffff",
-              "ok": "#2e7d32", "fail": "#c62828", "run": "#1f5fa8", "link": "#1f5fa8"},
+              "ok": "#2e7d32", "fail": "#c62828", "run": "#1f5fa8", "link": "#1f5fa8", "warn": "#a15c00"},
     "dark": {"window": "#25282c", "base": "#1c1f22", "alt": "#212428", "text": "#e6e8eb", "dim": "#a7afb9",
              "line": "#40464d", "control": "#8d96a0", "button": "#33373c", "accent": "#6aa5e6", "on_accent": "#0e1620",
-             "ok": "#81c784", "fail": "#ef9a9a", "run": "#90caf9", "link": "#90caf9"},
+             "ok": "#81c784", "fail": "#ef9a9a", "run": "#90caf9", "link": "#90caf9", "warn": "#f2b45a"},
 }
 
 STYLE_SHEET = """
@@ -28,6 +28,7 @@ QLabel[tone="ok"] { color: %(ok)s; }
 QLabel[tone="fail"] { color: %(fail)s; }
 QLabel[tone="run"] { color: %(run)s; }
 QLabel[role="title"] { font-size: 16pt; font-weight: 600; }
+QLabel[role="subtitle"] { font-size: 13pt; font-weight: 600; }
 QWidget#topbar { background: %(window)s; border-bottom: 1px solid %(line)s; }
 QPushButton[section="true"] { border: 1px solid %(line)s; padding: 5px 14px; background: %(button)s; }
 QPushButton[section="true"]:checked { background: %(accent)s; color: %(on_accent)s; border-color: %(accent)s; }
@@ -42,6 +43,9 @@ QCheckBox::indicator:disabled { border-color: %(line)s; }
 QToolButton[icon_only="true"] { border: 1px solid transparent; border-radius: 4px; padding: 4px; }
 QToolButton[icon_only="true"]:hover { border-color: %(line)s; background: %(button)s; }
 QToolButton[icon_only="true"]::menu-indicator { image: none; width: 0; }
+QFrame[notice="error"] { background: %(alt)s; border: 1px solid %(line)s; border-left: 4px solid %(fail)s; }
+QFrame[notice="warning"] { background: %(alt)s; border: 1px solid %(line)s; border-left: 4px solid %(warn)s; }
+QFrame[notice="question"] { background: %(alt)s; border: 1px solid %(line)s; border-left: 4px solid %(accent)s; }
 QPlainTextEdit[log="true"] { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10pt; }
 """
 
