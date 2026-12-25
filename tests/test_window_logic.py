@@ -94,6 +94,32 @@ class Jobs(unittest.TestCase):
         self.assertTrue({style for _, style in jobs.STATE_TEXT.values()} <= STYLES)
 
 
+class Plots(unittest.TestCase):
+
+    def test_plot_ranges(self):
+        self.assertIsNone(jobs.plot_ranges({"a": []}, False))
+        self.assertIsNone(jobs.plot_ranges({"a": [(0, -1.0)]}, True))      # nothing positive for a log axis
+        x0, x1, y0, y1 = jobs.plot_ranges({"a": [(0, 1.0), (2, 3.0)]}, False)
+        self.assertEqual((x0, x1), (0, 2))
+        self.assertAlmostEqual(y0, 1.0 - 0.16)
+        self.assertAlmostEqual(y1, 3.0 + 0.16)
+        x0, x1, y0, y1 = jobs.plot_ranges({"a": [(1, 100.0)]}, True)       # one point, log10(100) = 2
+        self.assertEqual((x0, x1), (1, 2))
+        self.assertTrue(y0 < 2 < y1)
+
+    def test_ready_comparisons(self):
+        class J:
+            def __init__(self, name, state):
+                self.name, self.state = name, state
+        a, b, c = J("a", "finished"), J("b", "running"), J("c", "failed")
+        waiting, broken, done = {"jobs": [a, b]}, {"jobs": [a, c]}, {"jobs": [a]}
+        comparisons = [waiting, broken, done]
+        ready, failed = jobs.ready_comparisons(comparisons, a)
+        self.assertEqual(ready, [done])
+        self.assertEqual(failed, [(broken, ["c"])])
+        self.assertEqual(comparisons, [waiting])
+
+
 class Documents(Temp):
 
     def setUp(self):
@@ -113,6 +139,32 @@ class Documents(Temp):
         with open(doc_settings.DOCUMENT_SETTINGS, "w") as f:
             f.write("[1, 2")
         self.assertEqual(doc_settings.load_document_settings(), {})
+
+    def test_documents_command(self):
+        options = {"formats": ["pdf", "csv"], "template": None, "credit": True, "out": "/out",
+                   "author": {"name": "A. Tester", "email": ""}}
+        one = doc_settings.documents_command("py", "make.py", [("/r/run.json", "A")], options, "/i", None)
+        self.assertEqual(one, ["py", "make.py", "/r/run.json", "--formats", "pdf,csv", "--install-dir", "/i",
+                               "--credit", "--name", "A. Tester"])
+        two = doc_settings.documents_command("py", "make.py", [("/a.json", "A"), ("/b.json", "B")], options,
+                                             "/i", "/logo.png")
+        self.assertIn("--label", two)
+        self.assertEqual(two[two.index("--out") + 1], "/out")
+        self.assertEqual(two[two.index("--logo") + 1], "/logo.png")
+        self.assertEqual(doc_settings.documents_folder("x\nFolder: /r/documents\n"), "/r/documents")
+        self.assertIsNone(doc_settings.documents_folder("error"))
+
+    def test_missing_libraries(self):
+        class Libs:
+            plots = False
+            def missing_for(self, fmt):
+                return ["python-pptx"] if fmt == "pptx" else []
+        possible, text = doc_settings.missing_libraries(Libs(), ["pptx", "pdf"])
+        self.assertEqual(possible, ["pdf"])
+        self.assertIn("python-pptx", text)
+        self.assertIn("(without plots)", text)
+        Libs.plots = True
+        self.assertIsNone(doc_settings.missing_libraries(Libs(), ["pdf"]))
 
     def test_logo(self):
         png, svg = os.path.join(self.dir, "logo.png"), os.path.join(self.dir, "logo.svg")

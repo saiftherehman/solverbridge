@@ -9,7 +9,6 @@ ends it offers to open the results in ParaView and to make documents of them
 The solver logic lives in runner/ (solvers.py, monitors.py, results.py).
 """
 
-import json
 import math
 import os
 import queue
@@ -27,10 +26,12 @@ from results import prepare_view                    # noqa: E402
 from doc_libs import best_python                    # noqa: E402
 from imports import NoResults, summary_for          # noqa: E402
 from solvers import (build_command, clean_up_after_run, detect_job, job_name,   # noqa: E402
-                     model_in_folder, older_name, physical_cores, request_clean_stop)
-from jobs import PLOT_COLORS, STATE_TEXT, Job, format_seconds   # noqa: E402
-from doc_settings import (AUTHOR_FIELDS, DOC_FORMATS, MAX_VARIANTS,   # noqa: E402
-                          load_document_settings, logo_for_documents, save_document_settings)
+                     model_in_folder, physical_cores, request_clean_stop)
+from jobs import (PLOT_COLORS, STATE_TEXT, Job, format_seconds, plot_ranges,   # noqa: E402
+                  ready_comparisons, solver_text)
+from doc_settings import (AUTHOR_FIELDS, DOC_FORMATS, DOCUMENTS_TIMEOUT, MAX_VARIANTS,   # noqa: E402
+                          documents_command, documents_folder, load_document_settings, logo_for_documents,
+                          missing_libraries, save_document_settings)
 from gtk_style import set_style                     # noqa: E402
 
 MAKE_DOCUMENTS = os.path.join(HERE, "reports", "make_documents.py")
@@ -155,14 +156,8 @@ class RunPage(Gtk.Box):
             self.file_button.set_filename(path)
         self.plan = detect_job(path, self.install_dir())
         p = self.plan
-        if p.solver:
-            where = ": " + os.path.basename(p.model.rstrip(os.sep)) if os.path.isdir(p.model) else ""
-            older = ("; runs with OpenRadioss, the older version found on this computer"
-                     if older_name(p.command) else "")
-            self.solver_label.set_text("%s  (%s%s)%s" % (p.solver.name, p.format_name, where, older))
-            self.solver_label.set_tooltip_text(p.command)
-        else:
-            self.solver_label.set_text(p.format_name or "no solver for this file")
+        self.solver_label.set_text(solver_text(p))
+        self.solver_label.set_tooltip_text(p.command if p.solver else None)
         if p.ok and p.notice:
             self.problem_label.set_text(p.notice)
             self.problem_bar.set_message_type(Gtk.MessageType.WARNING)
@@ -324,23 +319,7 @@ class RunPage(Gtk.Box):
         return True
 
     def finish(self, job, returncode):
-        job.ended, job.returncode = time.time(), returncode
-        job.monitor.poll()
-        clean_up_after_run(job.plan)
-        if job.stop_requested:
-            job.state = "stopped"
-        elif returncode != 0:
-            job.state = "failed"
-        elif not job.monitor.finished_ok or job.monitor.warnings:
-            job.state = "problems"
-        else:
-            job.state = "finished"
-        job.ask_documents = job.state in ("finished", "problems", "stopped")
-        try:
-            with open(os.path.join(job.results, "run.json"), "w") as f:
-                json.dump(job.summary(), f, indent=1)
-        except OSError as err:
-            job.monitor.warn("Could not save the run summary: %s" % err)
+        job.finish(returncode)
         self.update_row(job)
         if self.shown is job:
             self.show_job(job)
@@ -532,18 +511,10 @@ class RunPage(Gtk.Box):
         def ty(v):
             return math.log10(v) if log else v
 
-        points = [(x, ty(y)) for s in data.values() for x, y in s if not log or y > 0]
-        if not points:
+        ranges = plot_ranges(data, log)
+        if ranges is None:
             return
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
-        x0, x1 = min(xs), max(xs) or 1.0
-        y0, y1 = min(ys), max(ys)
-        if x1 == x0:
-            x1 = x0 + 1.0
-        if y1 == y0:
-            y0, y1 = y0 - 1.0, y1 + 1.0
-        pad = (y1 - y0) * 0.08
-        y0, y1 = y0 - pad, y1 + pad
+        x0, x1, y0, y1 = ranges
 
         def px(x):
             return left + (x - x0) / (x1 - x0) * (w - left - right)
@@ -650,16 +621,12 @@ class RunPage(Gtk.Box):
 
     def comparisons_after(self, job):
         """A run ended: make the comparisons whose runs are now all done."""
-        for comparison in [c for c in self.comparisons if job in c["jobs"]]:
-            if any(j.state in ("waiting", "running") for j in comparison["jobs"]):
-                continue
-            self.comparisons.remove(comparison)
-            failed = [j.name for j in comparison["jobs"] if j.state == "failed"]
-            if failed:
-                self.status.set_text("Comparison not made: %s failed. Fix the model and set it up again."
-                                     % ", ".join(failed))
-            else:
-                self.start_comparison(comparison)
+        ready, failed = ready_comparisons(self.comparisons, job)
+        for _comparison, names in failed:
+            self.status.set_text("Comparison not made: %s failed. Fix the model and set it up again."
+                                 % ", ".join(names))
+        for comparison in ready:
+            self.start_comparison(comparison)
 
     def start_comparison(self, comparison):
         variants = [(os.path.join(v["job"].results, "run.json") if v["kind"] == "run" else v["path"], v["label"])
@@ -669,23 +636,13 @@ class RunPage(Gtk.Box):
     def request_documents(self, variants, options, job):
         """Make the documents with the libraries this computer has; offer to install what is missing."""
         libs = best_python(self.install_dir())
-        wanted = options["formats"]
-        blocked = [f for f in wanted if libs.missing_for(f)]
-        missing = sorted({name for f in wanted for name in libs.missing_for(f)} |
-                         (set() if libs.plots else {"matplotlib"}))
-        if not missing:
+        question = missing_libraries(libs, options["formats"])
+        if question is None:
             self.make_documents(variants, options, job, libs.python)
             return
-        possible = [f for f in wanted if f not in blocked]
-        names = {"pptx": "slide deck", "pdf": "PDF report", "docx": "Word report", "csv": "CSV data"}
+        possible, detail = question
         dialog = Gtk.MessageDialog(transient_for=self.get_toplevel(), message_type=Gtk.MessageType.QUESTION,
                                    text="Some document libraries are not on this computer")
-        detail = "Missing: %s." % ", ".join(missing)
-        if possible:
-            detail += " With what is here SolverBridge can make: %s%s." % (
-                ", ".join(names[f] for f in possible), "" if libs.plots else " (without plots)")
-        detail += (" The Result documents tool brings everything (about 550 MB, installed once); the documents "
-                   "are then made automatically.")
         dialog.format_secondary_text(detail)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         if possible:
@@ -716,22 +673,8 @@ class RunPage(Gtk.Box):
                                  "tools page, Details." % ", ".join(libs.missing()))
 
     def make_documents(self, variants, options, job, python):
-        argv = [python, MAKE_DOCUMENTS] + [path for path, _ in variants]
-        for _path, label in variants if len(variants) > 1 else ():
-            argv += ["--label", label]
-        argv += ["--formats", ",".join(options["formats"]), "--install-dir", self.install_dir()]
-        if options.get("out") and len(variants) > 1:
-            argv += ["--out", options["out"]]
-        if options["template"]:
-            argv += ["--template", options["template"]]
-        logo = logo_for_documents(options.get("logo"), svg_to_png)
-        if logo:
-            argv += ["--logo", logo]
-        if options.get("credit"):
-            argv.append("--credit")
-        for key, _label in AUTHOR_FIELDS:
-            if options["author"].get(key):
-                argv += ["--" + key, options["author"][key]]
+        argv = documents_command(python, MAKE_DOCUMENTS, variants, options, self.install_dir(),
+                                 logo_for_documents(options.get("logo"), svg_to_png))
         what = "comparison documents" if len(variants) > 1 else "documents"
         self.status.set_text("Making %s ..." % what)
         self.docs_button.set_sensitive(False)
@@ -739,7 +682,7 @@ class RunPage(Gtk.Box):
         def work():
             try:
                 done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                      universal_newlines=True, timeout=1800)
+                                      universal_newlines=True, timeout=DOCUMENTS_TIMEOUT)
                 output, code = done.stdout, done.returncode
             except (OSError, subprocess.TimeoutExpired) as err:
                 output, code = str(err), 1
@@ -751,7 +694,7 @@ class RunPage(Gtk.Box):
         self.docs_button.set_sensitive(self.shown is not None and self.shown.state not in ("waiting", "running"))
         if job is not None:
             self.append(job, "\n" + output)
-        folder = next((l[len("Folder: "):] for l in output.splitlines() if l.startswith("Folder: ")), None)
+        folder = documents_folder(output)
         if code == 0 and folder:
             self.status.set_text("%s written to %s" % (what.capitalize(), folder))
             self.open_uri(folder)

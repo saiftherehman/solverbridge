@@ -1,4 +1,4 @@
-"""Starting the installer scripts from the Qt window, and stopping them with everything they started.
+"""Starting scripts and solvers from the Qt window, and stopping them with everything they started.
 
 On Linux and macOS a script runs in its own session, so Stop ends its whole process group (the
 installers install.py starts, the commands remove_tools.sh runs). Windows has no process groups;
@@ -14,19 +14,27 @@ from PySide6.QtCore import QProcess, QProcessEnvironment
 
 WINDOWS = sys.platform == "win32"
 TASKKILL_TIMEOUT = 10             # seconds
+CLOSE_WAIT_MS = 3000              # how long a closing window waits for a stopped process
 
 
-def start(parent, script, args, env_extra):
-    """A running QProcess for a .py script (this Python) or a .sh script (bash), output merged."""
+def script_command(script, args):
+    """The command for a .py script (this Python) or a .sh script (bash)."""
+    return [sys.executable if script.endswith(".py") else "bash", script] + list(args)
+
+
+def start(parent, argv, env_extra, cwd=None):
+    """A running QProcess in its own session (Linux, macOS), output merged."""
     proc = QProcess(parent)
     env = QProcessEnvironment.systemEnvironment()
     for key, value in env_extra.items():
         env.insert(key, value)
     proc.setProcessEnvironment(env)
     proc.setProcessChannelMode(QProcess.MergedChannels)
+    if cwd:
+        proc.setWorkingDirectory(cwd)
     if not WINDOWS:
         proc.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
-    proc.start(sys.executable if script.endswith(".py") else "bash", [script] + list(args))
+    proc.start(argv[0], argv[1:])
     return proc
 
 
@@ -43,3 +51,18 @@ def stop(proc):
             os.killpg(pid, signal.SIGTERM)
         except OSError:
             pass
+
+
+def stop_and_wait(proc):
+    """The window closes: stop the process without its signals reaching widgets that are going away."""
+    if proc is None or proc.state() == QProcess.NotRunning:
+        return
+    for signal_ in (proc.readyReadStandardOutput, proc.finished, proc.errorOccurred):
+        try:
+            signal_.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+    stop(proc)
+    if not proc.waitForFinished(CLOSE_WAIT_MS):
+        proc.kill()
+        proc.waitForFinished(CLOSE_WAIT_MS)

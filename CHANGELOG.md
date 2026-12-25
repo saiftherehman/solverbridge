@@ -14,13 +14,16 @@ Changed
 - Which tools to skip, the note about tools found elsewhere and the end
   messages of an install moved to `runner/tool_status.py` and
   `installer/tracking.py`, used by both windows.
+- A run's end state and run.json, the solver line, the plot's axis ranges,
+  the documents command and the missing-libraries question moved to
+  `runner/jobs.py` and `runner/doc_settings.py`, used by both windows.
 
 Added
 - New Qt window, in progress (`scripts/solverbridge_qt.py`,
   `scripts/qtwindow/`): the three sections in the top bar, the Convert page,
   a Theme button (System, Light, Dark; remembered in `window.ini`), a Manual
   button with F1 and an About dialog. PySide6-Essentials 6.12.1 pinned with
-  hashes in `requirements-qt.txt`. The Run page follows.
+  hashes in `requirements-qt.txt`.
 - Windows (preview) section in the README and the installation guide:
   installing the tools from the Command Prompt with Python from python.org,
   `truststore`, `download.py` and `install.py`, until the Windows version
@@ -31,6 +34,14 @@ Added
   Checked with a real Gmsh install and a stopped ParaView download.
 - Icon buttons in the Qt window's top bar: sun or moon for the theme, a book
   for the manual, i for About (Lucide icons, ISC, in `assets/icons/`).
+- Run page in the Qt window: queue, live progress and plot, warnings,
+  solver output, Stop and Force stop, Open results, documents of one run and
+  comparisons of 2 to 4 variants; missing document libraries are installed
+  through the Install page, which reports back when it is done. Checked with
+  an OpenRadioss crash run, a CalculiX run waiting in the queue, a PDF and
+  CSV of the results and a clean stop.
+- About in the Qt window links to the manual on this computer and,
+  separately, to the source code and releases on GitHub.
 
 Fixed
 - The logo was missing at the top of the introduction and the installation
@@ -39,6 +50,8 @@ Fixed
   (`tests/test_docs.py` checks that it matches `assets/logo.svg`).
 - Unticked checkboxes were almost invisible in the Qt window's light theme;
   their border now has 3:1 contrast (tested).
+- Closing the Qt window during a run or install no longer leaves Qt errors:
+  the process is stopped and waited for before the window goes.
 
 ## 0.6.0 (2026-12-24)
 

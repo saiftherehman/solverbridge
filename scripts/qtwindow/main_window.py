@@ -1,12 +1,10 @@
 """The Qt main window: three sections (Install tools, Convert a model, Run a simulation) switched in
 the top bar, with the Theme, Manual and About buttons on the right.
-
-The Run section is still in the GTK window; it moves here next.
 """
 
 import os
 
-from PySide6.QtCore import QSettings, QSize, Qt, QUrl
+from PySide6.QtCore import QSettings, QSize, QUrl
 from PySide6.QtGui import QActionGroup, QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMenu, QPushButton,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -17,6 +15,7 @@ from . import icons, theme
 from .about_dialog import AboutDialog
 from .convert_page import ConvertPage
 from .install_page import InstallPage
+from .run_page import RunPage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))   # project folder
 LOGO = os.path.join(ROOT, "assets", "logo.svg")
@@ -26,15 +25,6 @@ SETTINGS_FILE = os.path.join(platforms.CONFIG_DIR, "window.ini")
 ICON_SIZE = 20                   # pixels, top bar buttons
 THEME_ICONS = {"system": "sun-moon", "light": "sun", "dark": "moon"}
 SECTIONS = (("install", "Install tools"), ("convert", "Convert a model"), ("run", "Run a simulation"))
-
-
-def not_here_yet(what):
-    label = QLabel("%s is not in this window yet. Until it is, use the current window: "
-                   "start solverbridge from the applications menu or a terminal." % what)
-    label.setWordWrap(True)
-    label.setAlignment(Qt.AlignCenter)
-    theme.set_tone(label, "dim")
-    return label
 
 
 class MainWindow(QMainWindow):
@@ -49,9 +39,11 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.install_page = InstallPage(INTRO_GUIDE)
         self.convert_page = ConvertPage(self.install_page.install_dir, self.show_run)
+        self.run_page = RunPage(self.install_page.install_dir, self.show_install_tool, self.show_convert,
+                                self.install_only)
         self.page_index = {}
         for key, widget in (("install", self.install_page), ("convert", self.convert_page),
-                            ("run", not_here_yet("Running a simulation"))):
+                            ("run", self.run_page)):
             self.page_index[key] = self.pages.addWidget(widget)
 
         central = QWidget()
@@ -109,7 +101,7 @@ class MainWindow(QMainWindow):
         self.about_button = QToolButton()
         self.about_button.setToolTip("About SolverBridge: version, links and the licence of each tool")
         self.about_button.setAccessibleName("About SolverBridge")
-        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO).exec())
+        self.about_button.clicked.connect(lambda: AboutDialog(self, LOGO, MANUAL).exec())
         for button in (self.theme_button, self.manual_button, self.about_button):
             button.setProperty("icon_only", True)
             button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
@@ -126,8 +118,21 @@ class MainWindow(QMainWindow):
         self.convert_page.set_model(path)
         self.show_section("convert")
 
-    def show_run(self, _path):
+    def show_run(self, path):
+        self.run_page.load(path)
         self.show_section("run")
+
+    def show_install_tool(self, tool_id):
+        """Install tools page with this tool ticked (the Run page found it missing)."""
+        self.install_page.tick(tool_id)
+        self.show_section("install")
+
+    def install_only(self, tool_ids, when_done):
+        """The Run page needs these tools (document libraries): install them on the Install page."""
+        if not self.install_page.install_only(tool_ids, when_done):
+            return False
+        self.show_section("install")
+        return True
 
     # ------------------------------------------------------------ theme and manual
     def choose_theme(self, mode):
@@ -145,6 +150,7 @@ class MainWindow(QMainWindow):
         self.theme_button.setAccessibleName("Theme: %s" % name)
         self.manual_button.setIcon(icons.icon("book-open", color, ICON_SIZE))
         self.about_button.setIcon(icons.icon("info", color, ICON_SIZE))
+        self.run_page.set_icon_color(color)
 
     def open_manual(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(MANUAL))
@@ -152,4 +158,5 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         self.install_page.shutdown()
         self.convert_page.shutdown()
+        self.run_page.shutdown()
         super().closeEvent(event)

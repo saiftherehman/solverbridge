@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Qt window of SolverBridge (in progress: Install and Convert are here, Run follows).
+"""The Qt window of SolverBridge, the coming replacement of the GTK window (also for Windows).
 
 Start:  python3 scripts/solverbridge_qt.py
 Needs:  Python 3.10+ with PySide6-Essentials:

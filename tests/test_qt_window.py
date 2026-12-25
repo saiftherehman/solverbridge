@@ -59,11 +59,37 @@ class Colours(unittest.TestCase):
         for mode, c in theme.COLORS.items():
             for bg in ("window", "base"):
                 self.assertGreaterEqual(contrast(c["control"], c[bg]), 3.0, "%s: control on %s" % (mode, bg))
+            for edge in ("fail", "warn", "accent"):            # notice bars
+                self.assertGreaterEqual(contrast(c[edge], c["alt"]), 3.0, "%s: %s on alt" % (mode, edge))
 
     def test_modes(self):
         self.assertEqual(theme.resolve("dark"), "dark")
         self.assertEqual(theme.resolve("light"), "light")
         self.assertEqual([k for k, _ in theme.MODES], ["system", "light", "dark"])
+
+
+
+@unittest.skipIf(theme is None, "PySide6 not installed")
+class Processes(unittest.TestCase):
+
+    def test_script_command(self):
+        from qtwindow import processes
+        self.assertEqual(processes.script_command("/s/download.py", ["gmsh"])[1:], ["/s/download.py", "gmsh"])
+        self.assertEqual(processes.script_command("/s/remove_tools.sh", ["gmsh"])[0], "bash")
+
+    @unittest.skipIf(os.name == "nt", "process groups are Linux and macOS")
+    def test_stop_ends_children(self):
+        import subprocess
+        from PySide6.QtCore import QCoreApplication
+        from qtwindow import processes
+        app = QCoreApplication.instance() or QCoreApplication([])
+        proc = processes.start(None, ["bash", "-c", "sleep 300 & sleep 300; wait"], {})
+        self.assertTrue(proc.waitForStarted(5000))
+        group = proc.processId()
+        processes.stop_and_wait(proc)
+        left = subprocess.run(["pgrep", "-g", str(group)], stdout=subprocess.PIPE, universal_newlines=True).stdout
+        self.assertEqual(left.split(), [])
+        del app
 
 
 if __name__ == "__main__":
