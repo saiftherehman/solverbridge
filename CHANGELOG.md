@@ -10,6 +10,12 @@ Changed
   Install page texts in `scripts/runner/tool_status.py`. No visible change.
   Tests in `tests/test_window_logic.py`.
 
+Added
+- Windows (preview) section in the README and the installation guide:
+  installing the tools from the Command Prompt with Python from python.org,
+  `truststore`, `download.py` and `install.py`, until the Windows version
+  with its own window is ready.
+
 ## 0.6.0 (2026-12-24)
 
 Changed
