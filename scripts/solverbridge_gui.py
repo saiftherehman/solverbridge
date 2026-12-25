@@ -32,12 +32,14 @@ except (ImportError, ValueError):
 HERE = os.path.dirname(os.path.realpath(__file__))      # scripts/
 sys.path.insert(0, HERE)
 import about                                              # noqa: E402
+from gtk_style import set_style                           # noqa: E402
 from convert_page import ConvertPage                      # noqa: E402  (needs Gtk loaded first)
 from run_page import RunPage                              # noqa: E402  (also puts runner/ on the path)
-from tool_status import installed_tools, tool_status     # noqa: E402
+from tool_status import NOT_HERE, describe, installed_tools, tool_status   # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "installer"))
 import catalog                                            # noqa: E402
 import platforms                                          # noqa: E402
+from tracking import INSTALL_TEXT, InstallProgress        # noqa: E402
 ROOT = os.path.dirname(HERE)                              # project folder
 DOWNLOAD_SCRIPT = os.path.join(HERE, "installer", "download.py")
 INSTALL_SCRIPT = os.path.join(HERE, "installer", "install.py")
@@ -72,44 +74,6 @@ read_tracks = catalog.read      # (tools {id: (name, description)}, tracks [dict
 DEFAULT_DOWNLOAD_DIR, DEFAULT_INSTALL_DIR = platforms.download_dir(), platforms.install_dir()
 
 
-def human_mb(n):
-    return "%.1f MB" % (n / 1048576.0)
-
-
-class ToolState:
-    """Download and install state of one tool while the scripts run."""
-
-    def __init__(self, tool_id, name):
-        self.id = tool_id
-        self.name = name
-        self.files = {}               # file name -> expected size in bytes (0 = unknown)
-        self.files_done = set()
-        self.dl = "waiting"           # waiting, downloading, done, failed, none
-        self.inst = "waiting"         # waiting, running, ok, failed, skipped, missing
-        self.inst_results = []        # "ok" / "fail" / "skip" from the install script
-
-    def dl_fraction(self, download_dir):
-        """Fraction 0..1, or None when the total size is unknown."""
-        if self.dl in ("done", "failed", "none"):
-            return 1.0
-        total = sum(self.files.values())
-        if total <= 0 or any(size == 0 for size in self.files.values()):
-            return None
-        have = 0
-        for name, size in self.files.items():
-            path = os.path.join(download_dir, name)
-            have += size if name in self.files_done else (os.path.getsize(path) if os.path.isfile(path) else 0)
-        return min(have / float(total), 1.0)
-
-    def finish_install(self):
-        if "fail" in self.inst_results:
-            self.inst = "failed"
-        elif "ok" in self.inst_results:
-            self.inst = "ok"
-        elif self.inst_results:
-            self.inst = "skipped"
-
-
 # --------------------------------------------------------------------------- window
 class InstallerWindow(Gtk.ApplicationWindow):
 
@@ -119,8 +83,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.tools, self.tracks = read_tracks()
         self.proc = None
         self.stopped = False
-        self.states = {}
-        self.report_path = None
+        self.progress = InstallProgress([], DEFAULT_DOWNLOAD_DIR)
         self.after_install = None       # callback of an installation another page asked for
 
         header = Gtk.HeaderBar(show_close_button=True, title="SolverBridge",
@@ -329,25 +292,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
         outside = []
         for tool_id, label in self.installed_labels.items():
             status = tool_status(tool_id, install_dir, done)
-            text, css, tip = {
-                "installed": ("installed", "state-ok", "Installed by SolverBridge in %s" % install_dir),
-                "elsewhere": ("elsewhere", "dim-label", "Found at %s, installed outside SolverBridge. The Run page "
-                              "uses it; install it here to keep all tools in one place." % status.path),
-                "older": ("older here", "dim-label", "Found OpenRadioss at %s, the older name of OpenCourant. "
-                          "The Run page uses it until OpenCourant is installed; installing gets you OpenCourant."
-                          % status.path),
-                "broken": ("won't start", "state-fail", "Found at %s, but it cannot start: missing %s. Install it "
-                           "here to get a working copy." % (status.path, ", ".join(status.missing))),
-                "partial": ("partly here", "dim-label", "Some of its libraries are in %s; missing: %s. Documents "
-                            "that need only what is there can be made now; install it here for all of them."
-                            % (status.path, ", ".join(status.missing))),
-                "missing": ("", "dim-label", None)}[status.state]
+            text, style, tip = describe(status, install_dir)
             label.set_text(text)
             label.set_tooltip_text(tip)
-            ctx = label.get_style_context()
-            for c in ("state-ok", "state-fail", "dim-label"):
-                ctx.remove_class(c)
-            ctx.add_class(css)
+            set_style(label, style)
             self.remove_buttons[tool_id].set_visible(status.state == "installed")
             if status.state in ("elsewhere", "older", "broken") and tool_id != "reports":
                 outside.append(os.path.dirname(os.path.dirname(status.path)))      # .../bin/ccx -> ...
@@ -408,17 +356,16 @@ class InstallerWindow(Gtk.ApplicationWindow):
     def build_rows(self, tool_ids):
         for child in self.rows_grid.get_children():
             self.rows_grid.remove(child)
-        self.states, self.widgets = {}, {}
+        names = [(t, (self.tools.get(t) or HELPER_TOOLS.get(t, (t, "")))[0]) for t in tool_ids]
+        self.progress = InstallProgress(names, self.download_dir)
+        self.widgets = {}
         if not tool_ids:              # uninstall: no tool table
             return
         for col, text in enumerate(("Tool", "Download", "Install")):
             label = Gtk.Label(label=text, xalign=0)
             label.get_style_context().add_class("track-title")
             self.rows_grid.attach(label, col, 0, 1, 1)
-        self.states, self.widgets = {}, {}
-        for i, tool_id in enumerate(tool_ids, 1):
-            name = (self.tools.get(tool_id) or HELPER_TOOLS.get(tool_id, (tool_id, "")))[0]
-            self.states[tool_id] = ToolState(tool_id, name)
+        for i, (tool_id, name) in enumerate(names, 1):
             name_label = Gtk.Label(label=name, xalign=0, width_chars=14)
             bar = Gtk.ProgressBar(show_text=True, hexpand=True, valign=Gtk.Align.CENTER)
             bar.set_text("waiting")
@@ -446,7 +393,6 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
         self.selection = selection
         self.stopped = False
-        self.report_path = None
         self.log_view.get_buffer().set_text("")
         self.build_rows(tool_ids)
         self.stop_button.show()
@@ -476,37 +422,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
         GLib.idle_add(self.on_script_end, proc.wait())
 
     def on_line(self, line):
-        if not line.startswith("@@ "):
+        if self.progress.handle(line):
+            self.refresh(once=True)
+        else:
             self.append_log(line)
-            return False
-        parts = line[3:].rstrip("\n").split(" ", 2)
-        event, tool_id = parts[0], parts[1] if len(parts) > 1 else ""
-        rest = parts[2] if len(parts) > 2 else ""
-        state = self.states.get(tool_id)
-        if event == "inst-finished":
-            self.report_path = rest.strip('"') or None
-        if state is None:
-            return False
-        if event == "dl-start":
-            name, _, size = rest.rpartition(" ")
-            state.files[name] = int(size) if size.isdigit() else 0
-            state.dl = "downloading"
-        elif event == "dl-done":
-            state.files_done.add(rest)
-            if state.dl != "failed" and state.files_done >= set(state.files):
-                state.dl = "done"
-        elif event == "dl-fail":
-            state.dl = "failed"
-        elif event == "dl-none":
-            state.dl = "none"
-        elif event == "inst-start":
-            for other in self.states.values():
-                if other.inst == "running":
-                    other.finish_install()
-            state.inst = "running"
-        elif event in ("inst-ok", "inst-fail", "inst-skip"):
-            state.inst_results.append(event[5:])
-        self.refresh(once=True)
         return False
 
     def on_script_end(self, returncode):
@@ -527,19 +446,12 @@ class InstallerWindow(Gtk.ApplicationWindow):
             self.after_install = None
             self.finish("Stopped", "Stopped by you. Downloads resume where they left off next time.")
         elif self.phase == "download":
-            for state in self.states.values():
-                if state.dl in ("waiting", "downloading"):
-                    state.dl = "failed"     # the script ended without reporting this tool
+            self.progress.download_ended()
             self.phase = "install"
             self.phase_label.set_text("Installing")
             self.run_script(INSTALL_SCRIPT, self.selection)
         else:
-            for state in self.states.values():
-                if state.inst == "running":
-                    state.finish_install()
-                elif state.inst == "waiting":
-                    state.inst = "missing"
-            failed = [s.name for s in self.states.values() if s.inst != "ok"]
+            failed = self.progress.install_ended()
             self.after_install = None
             if self.run_page.pending_documents:
                 # documents were waiting for their libraries: go back and make them
@@ -562,7 +474,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.refresh(once=True)
         self.stop_button.hide()
         self.back_button.show()
-        self.report_button.set_visible(bool(self.report_path and os.path.isfile(self.report_path)))
+        report = self.progress.report_path
+        self.report_button.set_visible(bool(report and os.path.isfile(report)))
 
     def skip_present(self, selection):
         """Leave out tools that are already on this computer and work; ask once, with the
@@ -574,14 +487,12 @@ class InstallerWindow(Gtk.ApplicationWindow):
         if not here:
             return selection
         name = lambda t: self.tools[t][0]                                        # noqa: E731
-        why = {"older": "only the older OpenRadioss is here", "broken": "the one here won't start",
-               "partial": "only partly here", "missing": "not on this computer"}
         rest = [t for t in selection if t not in here]
         dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.QUESTION,
                                    text="Some tools are already on this computer")
         lines = ["Already here, skipped: " + ", ".join(name(t) for t in here) + "."]
         if rest:
-            lines.append("To install: " + ", ".join("%s (%s)" % (name(t), why[statuses[t].state]) for t in rest) + ".")
+            lines.append("To install: " + ", ".join("%s (%s)" % (name(t), NOT_HERE[statuses[t].state]) for t in rest) + ".")
         dialog.format_secondary_text("\n\n".join(lines))
         again = Gtk.CheckButton(label="Install the ones already here again anyway (SolverBridge's own copy)")
         dialog.get_message_area().pack_start(again, False, False, 0)
@@ -615,7 +526,6 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.download_dir = self.download_entry.get_text().strip() or DEFAULT_DOWNLOAD_DIR
         self.install_dir = self.install_entry.get_text().strip() or DEFAULT_INSTALL_DIR
         self.stopped = False
-        self.report_path = None
         self.log_view.get_buffer().set_text("")
         self.build_rows([])
         self.stop_button.hide()
@@ -663,43 +573,24 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 pass
 
     def on_open_report(self, _button):
-        Gio.AppInfo.launch_default_for_uri("file://" + self.report_path, None)
+        Gio.AppInfo.launch_default_for_uri("file://" + self.progress.report_path, None)
 
     # ------------------------------------------------------------ display
     def refresh(self, once=False):
-        if not self.states:
+        if not self.progress.states:
             return False
-        done_units = 0.0
-        for tool_id, state in self.states.items():
+        for tool_id, state in self.progress.states.items():
             bar, status = self.widgets[tool_id]
-            fraction = state.dl_fraction(self.download_dir)
-            if state.dl == "downloading":
-                if fraction is None:
-                    bar.pulse()
-                    bar.set_text("downloading")
-                else:
-                    bar.set_fraction(fraction)
-                    total = sum(state.files.values())
-                    bar.set_text("%s of %s" % (human_mb(fraction * total), human_mb(total)))
+            fraction, text = self.progress.download_view(state)
+            if fraction is None:
+                bar.pulse()
             else:
-                bar.set_fraction(1.0 if state.dl in ("done", "none") else 0.0)
-                bar.set_text({"waiting": "waiting", "done": "downloaded", "failed": "download failed",
-                              "none": "nothing to download"}[state.dl])
-            text, css = {"waiting": ("waiting", "dim-label"), "running": ("installing", "state-run"),
-                         "ok": ("installed", "state-ok"), "failed": ("failed", "state-fail"),
-                         "skipped": ("skipped", "state-fail"),
-                         "missing": ("not installed", "state-fail")}[state.inst]
+                bar.set_fraction(fraction)
+            bar.set_text(text)
+            text, style = INSTALL_TEXT[state.inst]
             status.set_text(text)
-            ctx = status.get_style_context()
-            for c in ("dim-label", "state-run", "state-ok", "state-fail"):
-                ctx.remove_class(c)
-            if css:
-                ctx.add_class(css)
-            if state.dl == "waiting":
-                fraction = 0.0
-            done_units += fraction if fraction is not None else 0.5
-            done_units += {"waiting": 0.0, "running": 0.5}.get(state.inst, 1.0)
-        overall = done_units / (2.0 * len(self.states))
+            set_style(status, style)
+        overall = self.progress.overall()
         self.overall_bar.set_fraction(overall)
         if self.phase != "done":
             self.overall_bar.set_text("%d %%" % round(overall * 100))

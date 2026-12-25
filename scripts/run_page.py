@@ -9,7 +9,6 @@ ends it offers to open the results in ParaView and to make documents of them
 The solver logic lives in runner/ (solvers.py, monitors.py, results.py).
 """
 
-import datetime
 import json
 import math
 import os
@@ -24,87 +23,19 @@ from gi.repository import Gio, GLib, Gtk, Pango
 HERE = os.path.dirname(os.path.realpath(__file__))
 import sys                                          # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "runner"))
-from monitors import make_monitor                   # noqa: E402
 from results import prepare_view                    # noqa: E402
-from doc_libs import NEEDS, best_python              # noqa: E402
+from doc_libs import best_python                    # noqa: E402
 from imports import NoResults, summary_for          # noqa: E402
 from solvers import (build_command, clean_up_after_run, detect_job, job_name,   # noqa: E402
-                     model_in_folder, older_name, physical_cores, request_clean_stop, results_dir, uses_threads)
+                     model_in_folder, older_name, physical_cores, request_clean_stop)
+from jobs import PLOT_COLORS, STATE_TEXT, Job, format_seconds   # noqa: E402
+from doc_settings import (AUTHOR_FIELDS, DOC_FORMATS, MAX_VARIANTS,   # noqa: E402
+                          load_document_settings, logo_for_documents, save_document_settings)
+from gtk_style import set_style                     # noqa: E402
 
 MAKE_DOCUMENTS = os.path.join(HERE, "reports", "make_documents.py")
-CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "solverbridge")
-DOCUMENT_SETTINGS = os.path.join(CONFIG_DIR, "documents.json")
 TICK_MS = 500                     # how often progress is refreshed
 LOG_LINES = 5000                  # solver output kept on screen (the full log is saved)
-DOC_FORMATS = (("pptx", "Slide deck (.pptx)"), ("pdf", "PDF report"),
-               ("docx", "Word report (.docx)"), ("csv", "Data files (CSV)"))
-MAX_VARIANTS = 4                  # runs in one comparison
-AUTHOR_FIELDS = (("name", "Name"), ("email", "Email"), ("company", "Company or school"),
-                 ("project", "Project"))
-PLOT_COLORS = ((0.12, 0.37, 0.66), (0.78, 0.16, 0.16), (0.18, 0.49, 0.20),
-               (0.94, 0.42, 0.0), (0.42, 0.11, 0.60), (0.0, 0.51, 0.56))
-STATE_TEXT = {"waiting": ("waiting", "dim-label"), "running": ("running", "state-run"),
-              "finished": ("finished", "state-ok"), "problems": ("finished, check warnings", "state-fail"),
-              "failed": ("failed", "state-fail"), "stopped": ("stopped", "state-fail")}
-
-
-def format_seconds(s):
-    if s is None:
-        return "-"
-    s = int(round(s))
-    return "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60) if s >= 3600 else "%d:%02d" % (s // 60, s % 60)
-
-
-class Job:
-    """One run in the queue."""
-
-    def __init__(self, plan, threads):
-        self.plan = plan
-        self.threads = threads if uses_threads(plan.solver.id) else 1
-        self.name = job_name(plan.model)
-        self.state = "waiting"
-        self.monitor = make_monitor(plan.solver.id, plan.model, self.threads)
-        self.proc = None
-        self.lines = queue.Queue()
-        self.started = self.ended = None
-        self.returncode = None
-        self.stop_requested = False
-        self.ask_documents = False
-        self.log = Gtk.TextBuffer()
-        self.results = results_dir(plan.model)
-        self.log_path = os.path.join(self.results, "solver.log")
-
-    @property
-    def elapsed(self):
-        if self.started is None:
-            return None
-        return (self.ended or time.time()) - self.started
-
-    @property
-    def remaining(self):
-        m = self.monitor
-        if self.state != "running":
-            return None
-        if m.remaining is not None:
-            return m.remaining
-        if m.fraction and m.fraction > 0.02:
-            return self.elapsed * (1 - m.fraction) / m.fraction
-        return None
-
-    def summary(self):
-        """Everything the document builder needs, saved as run.json in the results folder."""
-        m = self.monitor
-        return {
-            "version": 1, "model": self.plan.model, "name": self.name, "format": self.plan.format_name,
-            "solver_id": self.plan.solver.id, "solver": self.plan.solver.name,
-            "command": build_command(self.plan, self.threads)[0], "threads": self.threads,
-            "started": datetime.datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),
-            "finished": datetime.datetime.fromtimestamp(self.ended).isoformat(timespec="seconds"),
-            "elapsed_s": round(self.elapsed, 1), "status": self.state, "exit_code": self.returncode,
-            "normal_end": m.finished_ok, "warnings": m.warnings, "fields": m.fields,
-            "series": m.series, "plot_title": m.plot_title, "plot_log": m.plot_log,
-            "results_dir": self.results, "solver_log": self.log_path,
-        }
 
 
 class RunPage(Gtk.Box):
@@ -282,6 +213,7 @@ class RunPage(Gtk.Box):
     def add_job(self, plan):
         """Put a run in the queue (and start it if nothing runs); returns the Job."""
         job = Job(plan, int(self.threads_spin.get_value()))
+        job.log = Gtk.TextBuffer()
         self.jobs.append(job)
         row = Gtk.ListBoxRow()
         row.job = job
@@ -317,14 +249,11 @@ class RunPage(Gtk.Box):
             self.show_job(None)
 
     def update_row(self, job):
-        text, css = STATE_TEXT[job.state]
+        text, style = STATE_TEXT[job.state]
         if job.state == "running" and job.monitor.fraction is not None:
             text = "running, %d %%" % round(job.monitor.fraction * 100)
         job.state_label.set_text(text)
-        ctx = job.state_label.get_style_context()
-        for c in ("dim-label", "state-run", "state-ok", "state-fail"):
-            ctx.remove_class(c)
-        ctx.add_class(css)
+        set_style(job.state_label, style)
         job.remove_button.set_visible(job.state != "running")
 
     # ------------------------------------------------------------ running
@@ -795,7 +724,7 @@ class RunPage(Gtk.Box):
             argv += ["--out", options["out"]]
         if options["template"]:
             argv += ["--template", options["template"]]
-        logo = logo_for_documents(options.get("logo"))
+        logo = logo_for_documents(options.get("logo"), svg_to_png)
         if logo:
             argv += ["--logo", logo]
         if options.get("credit"):
@@ -1112,39 +1041,10 @@ class CompareDialog(Gtk.Dialog):
         return variants, values
 
 
-LOGO_HEIGHT_PX = 400              # an SVG logo is drawn at this height for the documents
-
-
-def logo_for_documents(path):
-    """A PNG or JPG the document libraries can place; an SVG is drawn to PNG first. None without a logo
-    or when it cannot be read."""
-    if not path or not os.path.isfile(path):
-        return None
-    if not path.lower().endswith(".svg"):
-        return path
+def svg_to_png(svg, height, png):
     from gi.repository import GdkPixbuf
     try:
-        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, -1, LOGO_HEIGHT_PX, True)
-        os.makedirs(CONFIG_DIR, exist_ok=True)
-        out = os.path.join(CONFIG_DIR, "logo-from-svg.png")
-        pixbuf.savev(out, "png", [], [])
-        return out
+        GdkPixbuf.Pixbuf.new_from_file_at_scale(svg, -1, height, True).savev(png, "png", [], [])
+        return True
     except GLib.Error:
-        return None
-
-
-def load_document_settings():
-    try:
-        with open(DOCUMENT_SETTINGS) as f:
-            settings = json.load(f)
-        return settings if isinstance(settings, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def save_document_settings(settings):
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    path = DOCUMENT_SETTINGS + ".new"
-    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        json.dump(settings, f, indent=1)
-    os.replace(path, DOCUMENT_SETTINGS)
+        return False

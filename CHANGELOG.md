@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Changed
+- The window's logic that needs no GTK moved into shared modules, so the
+  coming Qt window uses the same rules: `scripts/installer/tracking.py`
+  (installer progress per tool), `scripts/runner/jobs.py` (runs in the queue),
+  `scripts/runner/doc_settings.py` (document settings and logo) and the
+  Install page texts in `scripts/runner/tool_status.py`. No visible change.
+  Tests in `tests/test_window_logic.py`.
+
 Added
 - Windows (preview) section in the README and the installation guide:
   installing the tools from the Command Prompt with Python from python.org,

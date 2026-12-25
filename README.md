@@ -340,12 +340,13 @@ Everything is installed into `~/solverbridge`, downloads go to
 | `VERSION` | The version number, shown by `--version` and in the About dialog |
 | `scripts/about.py` | The About texts: description, links and the licence of each tool it installs |
 | `scripts/solverbridge_gui.py` | The installer window: runs the download and install steps and shows the progress per tool |
-| `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool on Linux), `recipes_windows.py` (the same for Windows), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads) |
+| `scripts/installer/` | The installer, Python standard library only: `download.py` and `install.py` (the two commands), `sources.py` (where each tool comes from), `fetch.py` (downloads with resume and retries), `recipes.py` (install steps per tool on Linux), `recipes_windows.py` (the same for Windows), `catalog.py` (tracks to tools), `platforms.py` (folders per operating system), `progress.py` (the lines the window reads), `tracking.py` (follows those lines for the window: state per tool, overall progress) |
 | `scripts/remove_tools.sh` | Removes single installed tools and updates the command list |
 | `scripts/uninstall.sh` | Removes the app, its menu entry and command, and optionally the tools and downloads |
 | `scripts/convert_page.py` | The "Convert a model" page of the window |
 | `scripts/run_page.py` | The "Run a simulation" page: queue, live progress, documents dialog |
-| `scripts/runner/` | No GTK: `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is), `doc_libs.py` (which Python can make the documents) |
+| `scripts/gtk_style.py` | The shared style keys (dim, run, ok, fail) as CSS classes of the GTK window |
+| `scripts/runner/` | No window toolkit, shared by the windows: `jobs.py` (one run in the queue: state, timing, `run.json`), `doc_settings.py` (document formats, author fields, remembered settings, logo), `solvers.py` (which solver, commands, clean stop), `monitors.py` (reads solver output while it runs), `results.py` (`.frd` and `.F06` readers, VTK for ParaView), `imports.py` (run summaries from existing results), `tool_status.py` (where each tool is, and its text on the Install page), `doc_libs.py` (which Python can make the documents) |
 | `scripts/reports/` | Documents, run in the reports environment: `make_documents.py` (command), `extract.py` (results per solver), `collect.py` (one run or a comparison), `deck.py`, `pdf.py`, `word.py`, `plots.py`, `pictures.py` with `pv_render.py` (ParaView pictures), `environment.txt` (pinned libraries) |
 | `tests/` | Unit tests and real solver output excerpts in `tests/fixtures/` |
 | `scripts/converter/` | The model converter: `convert_model.py` (command), `detect.py` (format), `decks.py` (deck readers), `report.py`, and one module per conversion |
@@ -406,6 +407,13 @@ Everything is installed into `~/solverbridge`, downloads go to
 - **Where older setups are looked for** (besides PATH and the folders earlier
   installs recorded): `KNOWN_SETUPS` and `SHELL_START_FILES` at the top of
   the find section in `scripts/runner/solvers.py`.
+- **Status texts in the window** (download, install, run and tool states):
+  `DOWNLOAD_TEXT` and `INSTALL_TEXT` in `scripts/installer/tracking.py`,
+  `STATE_TEXT` in `scripts/runner/jobs.py` and `describe` in
+  `scripts/runner/tool_status.py`; their colours in `STATE_COLORS` in
+  `scripts/solverbridge_gui.py`.
+- **Document formats and author fields:** the constants at the top of
+  `scripts/runner/doc_settings.py`.
 - **Logo and credit on the documents:** sizes in `deck.py` (`add_logo`,
   `add_credit`), `pdf.py` and `word.py` in `scripts/reports/`; the credit
   line is `CREDIT_TEXT` in `scripts/reports/collect.py`.
