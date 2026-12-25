@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Qt window of SolverBridge (in progress: the Convert page is here, Install and Run follow).
+"""The Qt window of SolverBridge (in progress: Install and Convert are here, Run follows).
 
 Start:  python3 scripts/solverbridge_qt.py
 Needs:  Python 3.10+ with PySide6-Essentials:

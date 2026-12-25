@@ -127,3 +127,15 @@ class InstallProgress:
             done += fraction if fraction is not None else 0.5
             done += {"waiting": 0.0, "running": 0.5}.get(state.inst, 1.0)
         return done / (2.0 * len(self.states))
+
+
+def end_message(failed, returncode):
+    """(title, message) when an install has ended; failed: names of the tools not installed."""
+    if returncode == 0 and not failed:
+        return "Finished", "Everything is installed. Open a new terminal to use the commands."
+    if failed:
+        return "Finished with problems", "Not installed: %s. Open Details for the reason." % ", ".join(failed)
+    return "Finished with problems", "The installer stopped with an error. Open Details."
+
+
+STOPPED = ("Stopped", "Stopped by you. Downloads resume where they left off next time.")

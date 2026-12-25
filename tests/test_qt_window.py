@@ -51,8 +51,14 @@ class Colours(unittest.TestCase):
         for mode, c in theme.COLORS.items():
             for fg, bg in (("text", "window"), ("text", "base"), ("dim", "window"), ("dim", "base"),
                            ("text", "button"), ("on_accent", "accent"), ("link", "base"),
-                           ("ok", "window"), ("fail", "window"), ("run", "window")):
+                           ("ok", "window"), ("fail", "window"), ("run", "window"),
+                           ("text", "button"), ("dim", "button")):      # a selected track
                 self.assertGreaterEqual(contrast(c[fg], c[bg]), 4.5, "%s: %s on %s" % (mode, fg, bg))
+
+    def test_control_borders_meet_wcag(self):
+        for mode, c in theme.COLORS.items():
+            for bg in ("window", "base"):
+                self.assertGreaterEqual(contrast(c["control"], c[bg]), 3.0, "%s: control on %s" % (mode, bg))
 
     def test_modes(self):
         self.assertEqual(theme.resolve("dark"), "dark")
