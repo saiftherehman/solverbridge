@@ -78,8 +78,8 @@
 <div class="meta">Alternatives to LS-DYNA, PAM-CRASH, Abaqus, Nastran and commercial CFD codes for learning and for small models. Everything here is free: solvers, pre- and post-processing. Commands are given for <b>Ubuntu 22.04 / 24.04 / 26.04</b> and for <b>RHEL / Rocky / CentOS 8 and newer</b>.</div>
 
 <h2>Quick way: setup.sh</h2>
-<p>Download the newest version from the <a href="https://github.com/saiftherehman/solverbridge/releases/latest">Releases page</a> (under <b>Assets</b>: <b>Source code (tar.gz)</b>, about 2.4 MB) and unpack it with <code>tar -xzf solverbridge-0.6.0.tar.gz</code>, or clone it: <code>git clone https://github.com/saiftherehman/solverbridge.git</code>. Then:</p>
-<pre><code>solverbridge/        the downloaded project (solverbridge-0.6.0/ from the release)
+<p>Download the newest version from the <a href="https://github.com/saiftherehman/solverbridge/releases/latest">Releases page</a> (under <b>Assets</b>: <b>Source code (tar.gz)</b>, about 3.6 MB) and unpack it with <code>tar -xzf solverbridge-0.7.0.tar.gz</code>, or clone it: <code>git clone https://github.com/saiftherehman/solverbridge.git</code>. Then:</p>
+<pre><code>solverbridge/        the downloaded project (solverbridge-0.7.0/ from the release)
 ├── setup.sh               start here
 ├── tracks.conf            learning tracks and their tools
 ├── scripts/               the installer window and the two scripts
@@ -111,7 +111,7 @@ python3 scripts/installer/install.py gmsh paraview
 <ol>
 <li>Install Python 3.10 or newer from <a href="https://www.python.org/downloads/windows/">python.org</a>, the <b>Windows installer (64-bit)</b>. On its first screen tick <b>Add python.exe to PATH</b>, then press <b>Install Now</b>.</li>
 <li>From the <a href="https://github.com/saiftherehman/solverbridge/releases/latest">Releases page</a> download <b>Source code (zip)</b>, right-click it and choose <b>Extract All</b>.</li>
-<li>In File Explorer open the folder that holds <code>setup.sh</code> and <code>scripts</code> (Extract All puts it at <code>solverbridge-0.6.0\solverbridge-0.6.0</code>), type <code>cmd</code> in the address bar and press Enter. A Command Prompt opens in that folder.</li>
+<li>In File Explorer open the folder that holds <code>setup.sh</code> and <code>scripts</code> (Extract All puts it at <code>solverbridge-0.7.0\solverbridge-0.7.0</code>), type <code>cmd</code> in the address bar and press Enter. A Command Prompt opens in that folder.</li>
 <li>Install the certificate check (a fresh Windows refuses Python's downloads without it), then download and install a track or single tools:</li>
 </ol>
 <pre><code>python -m pip install --user truststore
