@@ -45,15 +45,15 @@ Each track comes with a five-step learning path, shown in the window and in
 SolverBridge runs on Linux (x86-64, see [Requirements](#requirements)).
 On Windows the installer already works from the Command Prompt, see
 [Windows (preview)](#windows-preview-command-prompt). A full Windows
-version and a macOS version are in progress.
+version is in progress and a macOS version is planned.
 
 1. Open the [Releases page](https://github.com/saiftherehman/solverbridge/releases/latest)
-   and, under **Assets**, download **Source code (tar.gz)** (about 2.4 MB).
+   and, under **Assets**, download **Source code (tar.gz)** (about 3.6 MB).
 2. Unpack it and start the setup from that folder:
 
    ```bash
-   tar -xzf solverbridge-0.6.0.tar.gz
-   cd solverbridge-0.6.0
+   tar -xzf solverbridge-0.7.0.tar.gz
+   cd solverbridge-0.7.0
    ./setup.sh
    ```
 
@@ -134,7 +134,7 @@ single program that needs no Python, is in progress. Until then:
 2. From the [Releases page](https://github.com/saiftherehman/solverbridge/releases/latest)
    download **Source code (zip)**, right-click it and choose **Extract All**.
 3. In File Explorer open the folder that holds `setup.sh` and `scripts`
-   (Extract All puts it at `solverbridge-0.6.0\solverbridge-0.6.0`), type
+   (Extract All puts it at `solverbridge-0.7.0\solverbridge-0.7.0`), type
    `cmd` in the address bar and press Enter. A Command Prompt opens in that
    folder.
 4. Install the certificate check. A fresh Windows refuses Python's
@@ -341,7 +341,7 @@ SolverBridge works best on Linux, and we recommend a Linux distribution
   and no updates that restart the computer in the middle of a long run.
 - It is free, so a spare workstation can become a calculation machine.
 
-Windows and macOS versions are planned.
+A Windows version is in progress and a macOS version is planned.
 
 ## Requirements
 

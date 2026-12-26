@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-26)
 
 Changed
 - The menu entry and the `solverbridge` command open the Qt window. The
